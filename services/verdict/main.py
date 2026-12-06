@@ -39,7 +39,9 @@ def assess(request):
         "evidence": summary["n_sources"] >= 3 and summary["n_platforms"] >= 2,
         "feasibility": request["effort_hours_estimate"] <= hours,
         "risk": not request.get("risk_blockers"),
-        "duplicate": not request.get("duplicate_product") or (values[2] is not None and values[2] >= 3),
+        "duplicate": not request.get("duplicate_product") or (
+            not request.get("direct_duplicate") and values[2] is not None and values[2] >= 3
+        ),
     }
     result = {
         "idea_id": request["idea_id"], "run_id": request["run_id"], "version": request["version"],
@@ -48,15 +50,15 @@ def assess(request):
         "score": None, "what_would_make_go": [], "weakest_dimension": None,
         "evidence": request.get("evidence", []), "thresholds": {"T_go": 70, "T_no": 50, "floor": 1.5},
     }
+    if not gates["risk"]:
+        return {**result, "verdict": "NO-GO", "reason": ", ".join(request["risk_blockers"])}
+    if not gates["duplicate"]:
+        return {**result, "verdict": "NO-GO", "reason": f"Duplicate product: {request['duplicate_product']}"}
     if not gates["evidence"]:
         return {**result, "verdict": "INSUFFICIENT EVIDENCE", "reason": "Need three independent sources across two platforms."}
     if not gates["feasibility"]:
         gap = request["effort_hours_estimate"] - hours
         return {**result, "verdict": "NO-GO", "reason": f"Estimated work exceeds capacity by {gap:g} hours."}
-    if not gates["risk"]:
-        return {**result, "verdict": "NO-GO", "reason": ", ".join(request["risk_blockers"])}
-    if not gates["duplicate"]:
-        return {**result, "verdict": "NO-GO", "reason": f"Duplicate product: {request['duplicate_product']}"}
     if confidence < 0.5 or None in values:
         return {**result, "verdict": "INSUFFICIENT EVIDENCE", "reason": "Confidence is below 0.5 or a scorer abstained."}
     verdict, total = decide(values, weights)

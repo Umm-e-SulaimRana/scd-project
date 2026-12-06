@@ -8,6 +8,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from services.kb.main import tokens
+
 app = FastAPI(title="M9 Validators")
 RUBRICS = Path(__file__).resolve().parents[2] / "rubrics"
 
@@ -40,15 +42,19 @@ def competition(evidence):
     ]
 
 
-def feasibility(evidence, profile, effort):
+def feasibility(evidence, profile, effort, text):
     capacity = profile["hours_per_week"] * profile["weeks_available"] * profile["team_size"]
     ratio = effort / max(1, capacity)
+    idea_terms = set(tokens(text))
+    matched_skills = sorted(idea_terms & {term for skill in profile.get("skills", []) for term in tokens(skill)})
+    matched_interests = sorted(idea_terms & {term for interest in profile.get("interests", []) for term in tokens(interest)})
+    matched_terms = set(matched_skills) | set(matched_interests)
     return [
         score_dimension("feasibility", max(0, min(5, 5 - ratio * 2)), evidence,
                         "Estimated work divided by the student's stated capacity.", {"hours_ratio": ratio}),
-        score_dimension("learning", min(5, 2.5 + len(profile["interests"]) * 0.5), evidence,
-                        "Provisional portfolio fit based on stated learning interests.",
-                        {"stated_interests": len(profile["interests"])}),
+        score_dimension("learning", min(5, 2.5 + len(matched_terms) * 0.5), evidence,
+                        "Portfolio fit based on skills and interests shared with the idea.",
+                        {"matched_skills": matched_skills, "matched_interests": matched_interests}),
     ]
 
 
@@ -69,7 +75,7 @@ async def score(request: dict):
     evidence, text, profile, effort = (request[key] for key in ("evidence", "text", "profile", "effort"))
     batches = await asyncio.gather(
         asyncio.to_thread(demand, evidence), asyncio.to_thread(competition, evidence),
-        asyncio.to_thread(feasibility, evidence, profile, effort), asyncio.to_thread(risk, evidence, text),
+        asyncio.to_thread(feasibility, evidence, profile, effort, text), asyncio.to_thread(risk, evidence, text),
     )
     scores = [item for batch in batches for item in batch]
     endpoint = os.getenv("SCORER_URL")
