@@ -7,6 +7,8 @@ from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,13 +21,16 @@ ink = colors.HexColor("#202F36")
 accent = colors.HexColor("#146255")
 soft = colors.HexColor("#EEF5F1")
 line = colors.HexColor("#CCDAD3")
+fonts = Path("/usr/share/fonts/truetype/dejavu")
+pdfmetrics.registerFont(TTFont("ReportSans", str(fonts / "DejaVuSans.ttf")))
+pdfmetrics.registerFont(TTFont("ReportSans-Bold", str(fonts / "DejaVuSans-Bold.ttf")))
 style = getSampleStyleSheet()
-style.add(ParagraphStyle(name="Cover", fontName="Helvetica-Bold", fontSize=36, leading=40, textColor=ink))
-style.add(ParagraphStyle(name="Section", fontName="Helvetica-Bold", fontSize=21, leading=24, textColor=ink, spaceAfter=13))
-style.add(ParagraphStyle(name="Copy", fontName="Helvetica", fontSize=10.2, leading=15, textColor=ink, spaceAfter=9))
-style.add(ParagraphStyle(name="Label", fontName="Helvetica-Bold", fontSize=10, leading=13, textColor=accent, spaceAfter=8))
-style.add(ParagraphStyle(name="Cell", fontName="Helvetica", fontSize=9.3, leading=13, textColor=ink, alignment=TA_LEFT))
-style.add(ParagraphStyle(name="TableHeader", fontName="Helvetica-Bold", fontSize=9.3, leading=13, textColor=colors.white))
+style.add(ParagraphStyle(name="Cover", fontName="ReportSans-Bold", fontSize=36, leading=40, textColor=ink))
+style.add(ParagraphStyle(name="Section", fontName="ReportSans-Bold", fontSize=21, leading=24, textColor=ink, spaceAfter=13))
+style.add(ParagraphStyle(name="Copy", fontName="ReportSans", fontSize=10.2, leading=15, textColor=ink, spaceAfter=9))
+style.add(ParagraphStyle(name="Label", fontName="ReportSans-Bold", fontSize=10, leading=13, textColor=accent, spaceAfter=8))
+style.add(ParagraphStyle(name="Cell", fontName="ReportSans", fontSize=9.3, leading=13, textColor=ink, alignment=TA_LEFT))
+style.add(ParagraphStyle(name="TableHeader", fontName="ReportSans-Bold", fontSize=9.3, leading=13, textColor=colors.white))
 story = []
 
 
@@ -57,7 +62,7 @@ def section(kicker, title):
 def draw_footer(canvas, document):
     canvas.setStrokeColor(line)
     canvas.line(49, 43, 546, 43)
-    canvas.setFont("Helvetica", 8)
+    canvas.setFont("ReportSans", 8)
     canvas.setFillColor(ink)
     canvas.drawString(49, 29, "CS4032 Software Construction and Development  |  Umm-e-Sulaim Rana")
     canvas.drawRightString(546, 29, f"{document.page:02d}")
