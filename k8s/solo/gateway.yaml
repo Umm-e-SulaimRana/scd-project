@@ -2,6 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata: {name: gateway-settings}
 data:
+  VERDICT_CONFIG_PATH: /etc/idea-verdict/verdict.json
   RUN_BUDGET_USD: "0.01"
   KB_URL: "http://kb:8000"
   SCOUTS_URL: "http://scouts:8000"
@@ -42,7 +43,10 @@ spec:
               drop: [ALL]
           volumeMounts:
             - {name: data, mountPath: /data}
+            - {name: verdict-config, mountPath: /etc/idea-verdict, readOnly: true}
       volumes:
+        - name: verdict-config
+          configMap: {name: verdict-config}
         - name: data
           persistentVolumeClaim: {claimName: gateway}
 ---
