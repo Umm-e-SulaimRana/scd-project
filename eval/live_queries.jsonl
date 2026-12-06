@@ -1,0 +1,20 @@
+{"query": "offline class finder with campus map and room routing", "relevant_urls": ["https://github.com/uplbtools/room-tba"]}
+{"query": "student companion with attendance records and campus resources for Saveetha University", "relevant_urls": ["https://github.com/ComradeMohan/saveetha-companion"]}
+{"query": "automated classroom timetable with role dashboards and conflict detection", "relevant_urls": ["https://github.com/Masterminder0046/HASH-CampusOS"]}
+{"query": "coordinate a meeting on Yale campus", "relevant_urls": ["https://github.com/YaleComputerSociety/ymeets"]}
+{"query": "schedule random campus lunches to meet new people", "relevant_urls": ["https://github.com/zifeo/Croque"]}
+{"query": "Purdue campus transit schedules and route tracking", "relevant_urls": ["https://github.com/lingywingy/boilerbus"]}
+{"query": "extract lecture schedules from FAST NUCES timetables into CSV", "relevant_urls": ["https://github.com/Yilliee/fast_nuces_timetable_parser"]}
+{"query": "find a way to class using campus transit GTFS and walking distance", "relevant_urls": ["https://github.com/erik-larson01/campus-transit-planner"]}
+{"query": "smart campus energy optimization for battery solar and grid", "relevant_urls": ["https://github.com/rezwan-ahmed-l7/Gridwise-LLM-BUP-Hackathon"]}
+{"query": "Rust gateway for A2A and MCP protocols", "relevant_urls": ["https://news.ycombinator.com/item?id=50781207"]}
+{"query": "handbook for film camera shots and angles", "relevant_urls": ["https://news.ycombinator.com/item?id=50734761"]}
+{"query": "post quantum boot security on ESP32 microcontrollers", "relevant_urls": ["https://news.ycombinator.com/item?id=50772972"]}
+{"query": "C++ execution engine for Polars with a standalone DSL", "relevant_urls": ["https://news.ycombinator.com/item?id=50776426"]}
+{"query": "convert photographed tables and scanned PDFs to Excel", "relevant_urls": ["https://news.ycombinator.com/item?id=50781239"]}
+{"query": "Rust replacement for Pandoc with PDF generation", "relevant_urls": ["https://news.ycombinator.com/item?id=50762625"]}
+{"query": "terminal chat room for agents", "relevant_urls": ["https://news.ycombinator.com/item?id=50778093"]}
+{"query": "browser cooperative scheduler", "relevant_urls": ["https://www.npmjs.com/package/scheduler"]}
+{"query": "polyfill for browser self scheduler API", "relevant_urls": ["https://www.npmjs.com/package/scheduler-polyfill"]}
+{"query": "NestJS schedule cron intervals and timeouts", "relevant_urls": ["https://www.npmjs.com/package/@nestjs/schedule"]}
+{"query": "React hook for layout effects with an SSR fallback", "relevant_urls": ["https://www.npmjs.com/package/use-isomorphic-layout-effect"]}

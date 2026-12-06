@@ -1,0 +1,6 @@
+{
+  "dataset": "synthetic retrieval regression",
+  "queries": 20,
+  "recall_at_5": 1.0,
+  "mrr_at_5": 1.0
+}

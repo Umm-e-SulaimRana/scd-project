@@ -1,0 +1,58 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgresql://idea:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres/idea
+      REDIS_URL: redis://redis:6379/0
+      KB_URL: http://kb:8000
+      SCOUTS_URL: http://scouts:8000
+      TRACE_DATABASE: /data/trace.sqlite3
+    volumes:
+      - traces:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:17.5-alpine
+    environment:
+      POSTGRES_USER: idea
+      POSTGRES_DB: idea
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./services/gateway/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U idea -d idea"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  redis:
+    image: redis:7.4.5-alpine
+  kb:
+    build: {context: ., dockerfile: services/kb/Dockerfile}
+    environment:
+      KB_DATABASE: /tmp/idea-kb.sqlite3
+    ports:
+      - "127.0.0.1:8006:8000"
+  tools:
+    build: {context: ., dockerfile: services/tools/Dockerfile}
+  scouts:
+    build: {context: ., dockerfile: services/scouts/Dockerfile}
+    environment:
+      TOOLS_URL: http://tools:8000
+      KB_URL: http://kb:8000
+    ports:
+      - "127.0.0.1:8004:8000"
+  agentops:
+    build: {context: ., dockerfile: services/agentops/Dockerfile}
+    environment:
+      TRACE_DATABASE: /data/trace.sqlite3
+    volumes:
+      - traces:/data
+    ports:
+      - "127.0.0.1:8013:8000"
+volumes:
+  postgres:
+  traces:

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Idea Go / No-Go</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+<header><a href="/">Idea <strong>Go / No-Go</strong></a><span>Project decision support</span></header>
+<main>
+  <section id="auth" class="panel">
+    <h1>Sign in</h1>
+    <form id="auth-form">
+      <label>Email<input name="email" type="email" required></label>
+      <label>Password<input name="password" type="password" minlength="8" required></label>
+      <div class="actions"><button>Sign in</button><button type="button" id="register" class="secondary">Create account</button></div>
+    </form>
+  </section>
+  <div id="workspace" hidden>
+    <nav aria-label="Workspace"><button class="tab" data-page="ideas" aria-current="page">Workspace</button>
+      <button class="tab" data-page="profile">Profile</button><button class="tab" data-page="history">History</button></nav>
+    <section id="profile" class="panel" hidden>
+      <h1>Profile</h1>
+      <form id="profile-form">
+        <div class="grid">
+          <label>Goal<select name="goal"><option value="course_project">Course project</option><option value="portfolio">Portfolio</option><option value="startup">Startup</option></select></label>
+          <label>Compute<select name="compute"><option value="laptop">Laptop</option><option value="free_gpu">Free GPU</option><option value="paid">Paid compute</option></select></label>
+          <label>Hours per week<input name="hours_per_week" type="number" min="1" required></label>
+          <label>Weeks available<input name="weeks_available" type="number" min="1" required></label>
+          <label>Team size<input name="team_size" type="number" min="1" required></label>
+          <label>Skills<input name="skills" placeholder="Python, SQL"></label>
+          <label>Interests<input name="interests" placeholder="Education, analytics"></label>
+        </div><button>Save profile</button>
+      </form>
+    </section>
+    <section id="ideas">
+      <h1>Decide what to build.</h1>
+      <div class="grid">
+        <section class="panel">
+          <h2>Discover or validate</h2>
+          <form id="run-form">
+            <label>Workflow<select name="workflow"><option value="validate">Validate an idea</option><option value="discover">Discover ideas</option></select></label>
+            <label>Idea or niche<textarea name="text" required minlength="3" maxlength="3000" rows="4"></textarea></label>
+            <label>Estimated build hours<input name="effort" type="number" min="1" max="10000"></label>
+            <label class="check"><input name="deep_search" type="checkbox"> Request a deeper search</label>
+            <button>Start run</button>
+          </form>
+        </section>
+        <section class="panel"><h2>Live activity</h2><ol id="activity" aria-live="polite"></ol><div id="prompt"></div></section>
+      </div>
+      <div id="results"></div>
+    </section>
+    <section id="history" class="panel" hidden>
+      <h1>History</h1><div id="past"></div>
+      <h2>Compare</h2>
+      <form id="compare-form"><div class="grid"><label>First idea<select name="left"></select></label>
+      <label>Second idea<select name="right"></select></label></div><button>Compare</button></form>
+      <div id="comparison"></div>
+    </section>
+  </div>
+  <p id="notice" role="status"></p>
+</main>
+</body>
+</html>

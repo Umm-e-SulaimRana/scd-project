@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: gateway-settings}
+data:
+  RUN_BUDGET_USD: "0.01"
+  KB_URL: "http://kb:8000"
+  SCOUTS_URL: "http://scouts:8000"
+  APP_DATABASE: /data/accounts.sqlite3
+  TRACE_DATABASE: /data/gateway-traces.sqlite3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: gateway}
+  template:
+    metadata:
+      labels: {app: gateway}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: gateway
+          image: idea-gateway:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: gateway-settings}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {cpu: "1", memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: gateway}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gateway}
+spec:
+  selector: {app: gateway}
+  ports:
+    - {port: 8000, targetPort: http}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: gateway}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}

@@ -1,0 +1,12 @@
+FROM python:3.12.12-slim AS build
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.12.12-slim
+RUN useradd --uid 10001 --create-home app
+COPY --from=build /install /usr/local
+WORKDIR /app
+COPY --chown=10001:10001 jobs/ingestion/run.py ./run.py
+USER 10001
+ENTRYPOINT ["python", "run.py"]

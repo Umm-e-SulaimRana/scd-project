@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scout-ingestion
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: {app: ingestion}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: ingest
+              image: idea-ingestion:local
+              imagePullPolicy: IfNotPresent
+              args: ["--pages", "3", "developer tools", "campus scheduling", "data visualization", "library management"]
+              env:
+                - {name: SCOUTS_URL, value: "http://scouts:8000"}
+              resources:
+                requests: {cpu: 25m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 128Mi}

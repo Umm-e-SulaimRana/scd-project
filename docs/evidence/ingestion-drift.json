@@ -1,0 +1,11 @@
+{
+  "initial_cards": 825,
+  "later_cards": 1621,
+  "source_count_deltas": {
+    "hackernews": 0,
+    "github": 400,
+    "npm": 396
+  },
+  "recall_at_5_before": 1.0,
+  "recall_at_5_after": 1.0
+}

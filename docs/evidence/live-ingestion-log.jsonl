@@ -1,0 +1,3 @@
+{"query": "campus scheduling", "fetched": {"hackernews": 25, "github": 400, "npm": 400}, "inserted": 825, "errors": {}}
+{"query": "student productivity", "fetched": {"hackernews": 0, "github": 400, "npm": 400}, "inserted": 796, "errors": {}}
+{"query": "developer tools", "fetched": {"hackernews": 0, "github": 0, "npm": 0}, "inserted": 0, "errors": {"github": "ReadTimeout", "npm": "ReadTimeout"}}

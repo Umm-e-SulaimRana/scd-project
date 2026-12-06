@@ -1,0 +1,12 @@
+{
+  "01-profile": "Profile saved through the local application.",
+  "02-approval": "The live run pauses for approval before deeper scouting.",
+  "03-insufficient-evidence": "The actual verdict engine abstains when independent evidence is missing.",
+  "04-version-two": "The edited idea was revalidated and persisted as version 2.",
+  "05-live-verdict": "Validate run against the local index of publicly retrieved records.",
+  "05b-challenge": "Critic verified an exact excerpt from an actual cited public record.",
+  "06-live-discover": "Discover run against the public-source index.",
+  "07-history": "Persisted idea versions loaded through the signed-in history view.",
+  "08-agentops": "AgenticOps dashboard shows statistics from recorded workflow events.",
+  "09-trace": "AgenticOps recorded the event sequence for an actual Gateway run."
+}

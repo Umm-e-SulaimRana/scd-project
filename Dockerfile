@@ -1,0 +1,14 @@
+FROM python:3.12.12-slim AS build
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.12.12-slim
+RUN useradd --uid 10001 --create-home app && install -d -o app -g app /data
+COPY --from=build /install /usr/local
+WORKDIR /app
+COPY --chown=10001:10001 services ./services
+COPY --chown=10001:10001 rubrics ./rubrics
+USER 10001
+EXPOSE 8000
+CMD ["uvicorn", "services.gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]

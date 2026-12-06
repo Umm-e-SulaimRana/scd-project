@@ -1,0 +1,20 @@
+{"query":"share a list of chores with roommates","expected_url":"https://fixture.invalid/roommate-chores","text":"Share and rotate chores with roommates on a weekly schedule."}
+{"query":"watch a laundry queue in a dorm","expected_url":"https://fixture.invalid/laundry-queue","text":"A dorm laundry queue shows machine availability."}
+{"query":"sync an exam timetable into a calendar","expected_url":"https://fixture.invalid/exam-timetable","text":"Sync exam timetable revisions into a calendar feed."}
+{"query":"match students to lab partners","expected_url":"https://fixture.invalid/lab-partners","text":"Find lab partners by matching students on availability."}
+{"query":"measure container image size on pull requests","expected_url":"https://fixture.invalid/image-size","text":"Track container image size changes on pull requests."}
+{"query":"export invoices with consistent numbering","expected_url":"https://fixture.invalid/invoices","text":"Export invoices with sequential numbering and validation."}
+{"query":"find wheelchair accessible campus entrances","expected_url":"https://fixture.invalid/accessibility","text":"Map wheelchair accessible campus entrances and ramps."}
+{"query":"create offline flashcards from lecture notes","expected_url":"https://fixture.invalid/flashcards","text":"Create offline flashcards directly from lecture notes."}
+{"query":"monitor water usage from apartment meters","expected_url":"https://fixture.invalid/water-meters","text":"Track water usage from apartment meters and detect leaks."}
+{"query":"compare supermarket prices for pantry staples","expected_url":"https://fixture.invalid/grocery-prices","text":"Compare supermarket prices for common pantry staples."}
+{"query":"notify students when book reservations expire","expected_url":"https://fixture.invalid/book-reservations","text":"Notify students about expiring library book reservations."}
+{"query":"detect breaking changes in JSON schemas","expected_url":"https://fixture.invalid/schema-diff","text":"Detect breaking changes across versions of JSON schemas."}
+{"query":"monitor battery degradation on refurbished laptops","expected_url":"https://fixture.invalid/battery-health","text":"Monitor laptop battery degradation on refurbished hardware."}
+{"query":"track the carbon footprint of a commute","expected_url":"https://fixture.invalid/commute","text":"Track the carbon footprint of a commute by travel mode."}
+{"query":"search captions in recorded tutorials","expected_url":"https://fixture.invalid/tutorial-captions","text":"Search timestamped captions from recorded tutorials."}
+{"query":"schedule volunteer shifts for a food bank","expected_url":"https://fixture.invalid/volunteer-shifts","text":"Schedule shifts for food bank volunteers."}
+{"query":"keep receipts for a student society budget","expected_url":"https://fixture.invalid/club-budget","text":"Archive receipts and manage a student society budget."}
+{"query":"identify stale documentation links in a codebase","expected_url":"https://fixture.invalid/stale-links","text":"Identify stale documentation links in source code."}
+{"query":"coordinate reusable packaging pickups","expected_url":"https://fixture.invalid/reusable-packaging","text":"Coordinate pickups for reusable packaging from customers."}
+{"query":"organise indoor football teams by availability","expected_url":"https://fixture.invalid/football","text":"Organise indoor football teams around player availability."}
