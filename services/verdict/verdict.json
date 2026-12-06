@@ -1,0 +1,17 @@
+{
+  "version": "1",
+  "weights": {
+    "startup": [25, 20, 20, 15, 15, 5],
+    "portfolio": [15, 15, 15, 25, 10, 20],
+    "course_project": [10, 10, 15, 35, 10, 20]
+  },
+  "thresholds": {
+    "T_go": 70,
+    "T_no": 50,
+    "floor": 1.5
+  },
+  "evidence_floor": {
+    "n_sources": 3,
+    "n_platforms": 2
+  }
+}

@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import time
@@ -25,6 +26,28 @@ def request_for(values):
 
 
 class VerdictTest(unittest.TestCase):
+    def test_config_changes_threshold_and_gate_outputs(self):
+        config = json.loads((Path(__file__).parents[1] / "config/verdict.json").read_text())
+        body = request_for([4] * 6)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "verdict.json"
+            path.write_text(json.dumps(config))
+            with patch.dict(os.environ, {"VERDICT_CONFIG_PATH": str(path)}):
+                original = assess(body)
+                self.assertEqual(original["verdict"], "GO")
+                config["version"] = "test-stricter"
+                config["thresholds"]["T_go"] = 90
+                path.write_text(json.dumps(config))
+                updated = assess(body)
+                self.assertEqual(updated["verdict"], "PIVOT")
+                self.assertEqual(updated["config_version"], "test-stricter")
+                config["evidence_floor"]["n_sources"] = 6
+                path.write_text(json.dumps(config))
+                insufficient = assess(body)
+                self.assertEqual(insufficient["verdict"], "INSUFFICIENT EVIDENCE")
+                self.assertEqual(insufficient["config_version"], "test-stricter")
+                self.assertIn("6 independent sources", insufficient["reason"])
+
     def test_worked_example_and_borderline(self):
         result = assess(request_for([3.5, 2, 3, 4, 3.5, 4.5]))
         self.assertEqual((result["verdict"], result["score"], result["stability"]), ("GO", 70.5, "BORDERLINE"))

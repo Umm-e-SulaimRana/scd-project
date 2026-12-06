@@ -10,6 +10,7 @@ services:
       SCOUTS_URL: http://scouts:8000
       TRACE_DATABASE: /data/trace.sqlite3
     volumes:
+      - ./config/verdict.json:/app/config/verdict.json:ro
       - traces:/data
     depends_on:
       postgres:
