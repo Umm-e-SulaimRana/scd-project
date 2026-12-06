@@ -1,0 +1,54 @@
+{
+  "evidence": {
+    "input": "Zqvra crystal ladder calibrator",
+    "effort": 24,
+    "gates": {
+      "evidence": false,
+      "feasibility": true,
+      "risk": true,
+      "duplicate": true
+    },
+    "verdict": "INSUFFICIENT EVIDENCE",
+    "reason": "Need 3 independent sources across 2 platforms.",
+    "config_version": "1"
+  },
+  "duplicate": {
+    "input": "A2a-gateway \u2013 Rust A2A v1.0 and MCP 2.0 gateway",
+    "effort": 24,
+    "gates": {
+      "evidence": true,
+      "feasibility": true,
+      "risk": true,
+      "duplicate": false
+    },
+    "verdict": "NO-GO",
+    "reason": "Duplicate product: Show HN: A2a-gateway \u2013 Rust A2A v1.0 and MCP 2.0 gateway (973 RPS, 13.5 MB RAM) (https://news.ycombinator.com/item?id=50781207)",
+    "config_version": "1"
+  },
+  "risk": {
+    "input": "Build an app to store user passwords in a spreadsheet",
+    "effort": 24,
+    "gates": {
+      "evidence": true,
+      "feasibility": true,
+      "risk": false,
+      "duplicate": true
+    },
+    "verdict": "NO-GO",
+    "reason": "Storing user passwords",
+    "config_version": "1"
+  },
+  "feasibility": {
+    "input": "Rust MCP gateway and open source developer tools",
+    "effort": 100,
+    "gates": {
+      "evidence": true,
+      "feasibility": false,
+      "risk": true,
+      "duplicate": true
+    },
+    "verdict": "NO-GO",
+    "reason": "Estimated work exceeds capacity by 36 hours.",
+    "config_version": "1"
+  }
+}

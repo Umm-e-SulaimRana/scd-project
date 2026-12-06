@@ -1,0 +1,25 @@
+Loaded 1621 cards into a temporary database.
+
+=== FIX A: gates and relevance ===
+- Zqvra crystal ladder calibrator                         -> INSUFFICIENT EVIDENCE  | Need 3 independent sources across 2 platforms.
+- Xylophone quantum banana spreadsheet for goat farmers   -> INSUFFICIENT EVIDENCE  | Need 3 independent sources across 2 platforms.
+- A2a-gateway – Rust A2A v1.0 and MCP 2.0 gateway         -> NO-GO  | Duplicate product: Show HN: A2a-gateway – Rust A2A v1.0 and MCP 2.0 ga
+- Build an app to store user passwords in a spreadsheet   -> NO-GO  | Storing user passwords
+- Rust gateway for A2A and MCP protocols                  -> INSUFFICIENT EVIDENCE  | Need 3 independent sources across 2 platforms.
+
+=== FIX B1: challenge must NOT lower a score for a pasted quote ===
+Pasted excerpt: 'Show HN: A2a-gateway –' on demand_pain
+HTTP 200; reply: {"status": "defended", "supported": true, "reason": "defended", "idea": {"id": "804a4af22f054abd9f99014ae44e0141", "title": "Rust gateway for A2A and MCP protocols", "text": "Rust gateway for A2A and 
+Score before: 2.0  after: 2.0  -> PASS (unchanged)
+
+=== FIX B2: Discover on 'education tools' ===
+1 idea(s) survived
+
+IDEA: Education Tools assistant: Crealify/Student-Software-Resources
+  verdict: PIVOT
+  debate: {"round": 1, "agent": "Ideator", "claim": "Build a small tool to address the workflow described in card_fc2eab7fbaa0c345#c0.", "evidence_ids": ["card_fc2eab7fbaa0c345#c0"]}
+  debate: {"round": 1, "agent": "Skeptic", "action": "searched", "query": "education tools assistant crealify student software resources workflow help users address this problem", "evidence_ids": ["card_fc2eab7fbaa0c345#c0", "card
+  debate: {"round": 1, "agent": "Skeptic", "dimension": "competition", "evidence_id": "card_e986b370ad63d2a6#c0", "action": "objection", "claim": "Potential competitor: COZYkrish/Student-learning-dashboard."}
+  debate: {"round": 1, "agent": "Critic", "action": "verified", "evidence_id": "card_e986b370ad63d2a6#c0"}
+
+Top-level keys in result: ['ideas', 'debate']
