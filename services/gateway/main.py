@@ -61,7 +61,7 @@ class Approval(BaseModel):
 class Challenge(BaseModel):
     dimension: Literal["demand_pain", "competition", "differentiation", "feasibility", "risk", "learning"]
     evidence_id: str = Field(max_length=100)
-    excerpt: str = Field(max_length=500)
+    excerpt: str = Field(default="", max_length=500)
 
 
 def user(session: str | None = Cookie(default=None)):
@@ -201,17 +201,28 @@ def challenge(idea_id: str, body: Challenge, owner: str = Depends(user)):
     dimension_score = next(row for row in request["scores"] if row["dimension"] == body.dimension)
     if body.evidence_id not in dimension_score["evidence_ids"]:
         raise HTTPException(422, "This citation is not linked to that dimension")
-    result = check({**body.model_dump(), "evidence": request["evidence"]})
-    if not result["supported"]:
-        return result
-    objection = body.model_dump()
-    if objection in request["accepted_objections"]:
-        return {**result, "idea": public(idea)}
-    request["accepted_objections"].append(objection)
+    dimension_ids = dimension_score["evidence_ids"]
+    citations = [item for item in request["evidence"] if item["evidence_id"] in dimension_ids]
+    review = check({"idea": idea["text"], "evidence": citations})
+    supported_ids = set(review["supported_ids"])
+    removed_ids = [citation for citation in dimension_ids if citation not in supported_ids]
+    if not removed_ids:
+        return {"status": "defended", "supported": True, "reason": "defended", "idea": public(idea)}
+
+    dimension_score["evidence_ids"] = [citation for citation in dimension_ids if citation in supported_ids]
+    if not dimension_score["evidence_ids"]:
+        dimension_score.update(score=None, confidence=0, reason="The critic found no relevant citations.")
+    cited_ids = {citation for score in request["scores"] for citation in score["evidence_ids"]}
+    request["evidence"] = [item for item in request["evidence"] if item["evidence_id"] in cited_ids]
+    request["evidence_summary"] = {
+        "n_sources": len({item["url"] for item in request["evidence"]}),
+        "n_platforms": len({item["source"] for item in request["evidence"]}),
+    }
     request["version"] += 1
     idea["verdict"] = assess(request)
     store.save_ideas(owner, [idea])
-    return {**result, "idea": public(idea)}
+    return {"status": "revised", "supported": bool(supported_ids), "removed_ids": removed_ids,
+            "reason": "Unsupported citations removed. Verdict recalculated.", "idea": public(idea)}
 
 
 @app.post("/ideas/{idea_id}/whatif")

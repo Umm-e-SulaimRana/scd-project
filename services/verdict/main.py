@@ -23,11 +23,15 @@ def decide(scores, weights):
 
 def assess(request):
     dimensions = {item["dimension"]: item.copy() for item in request["scores"]}
+    evidence_ids = {item["evidence_id"] for item in request.get("evidence", [])}
     for name, score in dimensions.items():
-        objections = sum(item["dimension"] == name for item in request.get("accepted_objections", []))
-        if score["score"] is not None:
-            score["score"] = max(0, score["score"] - min(2, objections) * 0.5)
-            score["confidence"] = max(0, score["confidence"] - 0.1 * objections)
+        objections = {
+            item["evidence_id"] for item in request.get("accepted_objections", [])
+            if item["dimension"] == name and item.get("agent") == "Skeptic"
+            and item.get("verified") is True and item.get("evidence_id") in evidence_ids
+        }
+        if score["score"] is not None and objections:
+            score["score"] = max(0, score["score"] - min(2, len(objections)) * 0.5)
     scores = [dimensions[name] for name in DIMENSIONS]
     values = [item["score"] for item in scores]
     profile = request["profile"]
