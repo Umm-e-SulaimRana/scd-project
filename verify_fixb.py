@@ -1,3 +1,4 @@
+﻿# ruff: noqa: E401, E402
 """Quick proof-check for Fixes A and B. Run from the repo root:  python verify_fixb.py"""
 import json, os, sys, tempfile, time
 
