@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./scripts/build-images.sh "$GITHUB_SHA"
       - name: Scan gateway image
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: idea-gateway:${{ github.sha }}
           exit-code: '1'
