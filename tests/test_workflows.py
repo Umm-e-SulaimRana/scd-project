@@ -8,7 +8,8 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from services.gateway.main import app
-from services.kb.main import Batch, Card, ingest
+from services.kb.main import Batch, Card, Search, ingest, search
+from services.validators.main import feasibility
 from services.verdict.main import DIMENSIONS, assess
 
 
@@ -99,6 +100,62 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(len(idea["verdict"]["scores"]), 6)
         self.assertTrue(idea["verdict"]["evidence"])
 
+    def add_cards(self, *names):
+        ingest(Batch(cards=[
+            Card(name=name, summary=name, text=name, source=source,
+                 url=f"https://fixture.invalid/{index}", published_at="2026-01-01")
+            for index, (name, source) in enumerate(names)
+        ]))
+
+    def validate_idea(self, text):
+        response = self.client.post("/runs/validate", json={"text": text, "effort": 10})
+        self.assertEqual(response.status_code, 200)
+        return self.wait(response.json()["run_id"], "completed")["result"]["ideas"][0]["verdict"]
+
+    def test_weak_overlaps_leave_validate_without_evidence(self):
+        self.add_cards(("crystal crystal jewelry", "github"), ("ladder inspection", "npm"),
+                       ("calibrator hardware", "hackernews"), ("banana storage", "github"),
+                       ("goat feed for cattle", "npm"), ("spreadsheet templates for accountants", "hackernews"))
+        for query in ("Zqvra crystal ladder calibrator", "Xylophone quantum banana spreadsheet for goat farmers"):
+            with self.subTest(query=query):
+                self.assertEqual(search(Search(query=query))["evidence"], [])
+                self.assertEqual(self.validate_idea(query)["verdict"], "INSUFFICIENT EVIDENCE")
+
+    def test_search_rounds_up_short_query_overlap_and_returns_fewer_than_limit(self):
+        self.add_cards(("crystal crystal jewelry", "github"), ("crystal ladder", "npm"))
+        results = search(Search(query="crystal ladder tool", limit=10))["evidence"]
+        self.assertEqual([item["card_name"] for item in results], ["crystal ladder"])
+        self.assertEqual(len(search(Search(query="crystal"))["evidence"]), 2)
+        self.assertEqual(len(search(Search(query="crystal ladder"))["evidence"]), 2)
+
+    def test_duplicate_title_blocks_validate_with_product_name_and_url(self):
+        name = "Show HN: A2a-gateway – Rust A2A v1.0 and MCP 2.0 gateway (973 RPS, 13.5 MB RAM)"
+        self.add_cards((name, "hackernews"))
+        verdict = self.validate_idea("A2a-gateway – Rust A2A v1.0 and MCP 2.0 gateway")
+        self.assertEqual(verdict["verdict"], "NO-GO")
+        self.assertIn(name, verdict["reason"])
+        self.assertIn("https://fixture.invalid/0", verdict["reason"])
+        unrelated = self.validate_idea("Rust gateway for observatory telescope weather alerts")
+        self.assertTrue(unrelated["gates"]["duplicate"])
+
+    def test_password_storage_blocks_validate_without_corpus_evidence(self):
+        verdict = self.validate_idea("Build an app to store user passwords in a spreadsheet")
+        self.assertEqual(verdict["verdict"], "NO-GO")
+        self.assertIn("Storing user passwords", verdict["reason"])
+        self.assertFalse(verdict["gates"]["risk"])
+
     def test_root_and_asset_routes(self):
         self.assertIn("Decide what to build", self.client.get("/").text)
         self.assertEqual(self.client.get("/assets/app.js").status_code, 200)
+
+
+class LearningScoreTest(unittest.TestCase):
+    def test_scores_overlap_with_skills_and_interests(self):
+        evidence = [{"evidence_id": "card#0", "url": "https://fixture.invalid/learning"}]
+        profile = {"skills": ["Python"], "interests": ["Robotics", "Migration"], "hours_per_week": 5,
+                   "weeks_available": 4, "team_size": 1}
+        _, matching = feasibility(evidence, profile, 10, "Python robotics dashboard")
+        _, unrelated = feasibility(evidence, profile, 10, "Community cooking dashboard")
+        self.assertGreater(matching["score"], unrelated["score"])
+        self.assertEqual(matching["features"], {"matched_skills": ["python"], "matched_interests": ["robotics"]})
+        self.assertEqual(unrelated["features"], {"matched_skills": [], "matched_interests": []})

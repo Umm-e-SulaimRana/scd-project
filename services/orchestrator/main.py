@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -11,7 +12,7 @@ import httpx
 from services.agentops.main import TraceEvent, trace
 from services.analyst.main import analyse
 from services.ideation.main import propose
-from services.kb.main import Search, cards, search
+from services.kb.main import Search, cards, search, tokens
 from services.orchestrator.cache import cached_scores
 from services.scouts.main import ScoutRequest, scout
 from services.validators.main import score
@@ -68,6 +69,46 @@ async def retrieve(text):
     return result["evidence"]
 
 
+RISK_PATTERNS = {
+    "Storing user passwords": r"stor(?:e|es|ing) (?:user |users' )?passwords?",
+    "Biometric data": r"biometrics?",
+    "Surveillance": r"surveillance",
+    "Payment processing": r"payment processing",
+    "Medical diagnosis": r"medical diagnos(?:is|es)",
+    "Scraping logins": r"scrap(?:e|es|ing) logins?",
+}
+
+
+def find_risk_blockers(text):
+    normalized = " ".join(tokens(text))
+    return [label for label, pattern in RISK_PATTERNS.items()
+            if re.search(rf"\b(?:{pattern})\b", normalized)]
+
+
+def find_duplicate(text, evidence):
+    idea_terms = set(tokens(text))
+    if not idea_terms:
+        return None
+    best_similarity = 0
+    duplicate = None
+    for item in evidence:
+        name = item.get("card_name")
+        if not name or item["source"].casefold() not in {"github", "npm", "hackernews"}:
+            continue
+        for description in (name, item.get("card_summary", "")):
+            card_terms = set(tokens(description))
+            overlap = len(idea_terms & card_terms)
+            if idea_terms != card_terms and (
+                overlap < 3 or overlap / len(idea_terms) < 0.8 or overlap / max(1, len(card_terms)) < 0.5
+            ):
+                continue
+            similarity = overlap / len(idea_terms | card_terms)
+            if similarity > best_similarity:
+                best_similarity = similarity
+                duplicate = f"{name} ({item['url']})"
+    return duplicate
+
+
 async def validate(run, text, effort, idea_id=None, version=1, evidence=None):
     started = time.perf_counter()
     evidence = await retrieve(text) if evidence is None else evidence
@@ -87,6 +128,7 @@ async def validate(run, text, effort, idea_id=None, version=1, evidence=None):
           {"cache_hit": cache_hit, "dimensions": len(scores)}, (time.perf_counter() - started) * 1000)
     cited_ids = {evidence_id for item in scores for evidence_id in item["evidence_ids"]}
     cited = [item for item in evidence if item["evidence_id"] in cited_ids]
+    duplicate = find_duplicate(text, evidence)
     request = {
         "idea_id": idea_id or uuid4().hex, "run_id": run["id"], "version": version, "profile": profile,
         "scores": scores, "evidence": cited, "effort_hours_estimate": effort,
@@ -94,7 +136,9 @@ async def validate(run, text, effort, idea_id=None, version=1, evidence=None):
             "n_sources": len({item["url"] for item in cited}),
             "n_platforms": len({item["source"] for item in cited}),
         },
-        "risk_blockers": [], "duplicate_product": None, "accepted_objections": [],
+        "risk_blockers": find_risk_blockers(text), "duplicate_product": duplicate,
+        "direct_duplicate": duplicate is not None,
+        "accepted_objections": [],
     }
     event(run, "agent_started", "Verdict Engine", {"idea_id": request["idea_id"]})
     result = await call("verdict", "/verdict", lambda: asyncio.to_thread(assess, request), request)

@@ -138,7 +138,8 @@ def stats():
 
 @app.post("/search")
 def search(request: Search):
-    terms = list(dict.fromkeys(tokens(request.query)))[:40]
+    stop_words = {"a", "an", "and", "for", "in", "of", "on", "or", "the", "to", "with"}
+    terms = list(dict.fromkeys(term for term in tokens(request.query) if term not in stop_words))[:40]
     if not terms:
         return {"evidence": []}
     expression = " OR ".join(f'"{term}"' for term in terms)
@@ -165,6 +166,7 @@ def search(request: Search):
     ranked = []
     now = datetime.now(timezone.utc).isoformat()
     term_set = set(terms)
+    minimum_overlap = (len(terms) + 1) // 2 if len(terms) < 4 else 2
     for evidence_id, quote in chunks:
         card_id = evidence_id.split("#", 1)[0]
         card = matching.get(card_id)
@@ -172,7 +174,7 @@ def search(request: Search):
             continue
         quote_terms = set(tokens(quote))
         overlap = len(term_set & quote_terms)
-        if not overlap:
+        if overlap < minimum_overlap:
             continue
         similarity = sum(a * b for a, b in zip(query_vector, embedding(quote)))
         rank = bm25_rank.get(evidence_id, 1000)
@@ -180,6 +182,7 @@ def search(request: Search):
         ranked.append((relevance, {
             "evidence_id": evidence_id, "card_id": card_id, "quote": quote,
             "source": card.source, "url": str(card.url), "retrieved_at": now,
+            "card_name": card.name, "card_summary": card.summary,
         }))
     ranked.sort(key=lambda entry: (-entry[0], entry[1]["evidence_id"]))
     return {"evidence": [item for _, item in ranked[:request.limit]]}
