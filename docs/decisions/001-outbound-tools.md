@@ -1,4 +1,4 @@
-# Route scouts through the fetch service (approach B, builds on A) conflict-b
+# Route scouts through the fetch service (approach B, builds on A)
 # Route scouts through the fetch service (approach B: per-scout allow-list)
 
 # Route scouts through the fetch service (approach A: single gateway)
