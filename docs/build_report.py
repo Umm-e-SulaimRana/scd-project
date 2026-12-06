@@ -1,6 +1,8 @@
 """Render the verified solo project report and screenshot appendix."""
 import json
 import sys
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -15,8 +17,15 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/evidence"
 metrics = json.loads((EVIDENCE / "live-retrieval.json").read_text())
 drift = json.loads((EVIDENCE / "ingestion-drift.json").read_text())
-screens = EVIDENCE / "screenshots"
-captions = json.loads((screens / "captions.json").read_text())
+screens = ROOT / "demo-screenshots.zip"
+captions = {
+    "01-profile": "Student profile saved in the local application.",
+    "02-approval": "Approval prompt for deeper scouting. The displayed budget is simulated.",
+    "03-gibberish-insufficient-evidence": "The gibberish idea received INSUFFICIENT EVIDENCE.",
+    "05-sensible-idea-pivot": "The Rust MCP gateway idea received PIVOT with a score of 66.0.",
+    "10-education-tools-open-debate": "The education tools debate shows public-corpus evidence IDs. No displayed proposal received GO.",
+    "11-pasted-excerpt-challenge-api": "The API console shows the pasted excerpt and the defended response. All six scores were unchanged and the total stayed at 66.0.",
+}
 ink = colors.HexColor("#202F36")
 accent = colors.HexColor("#146255")
 soft = colors.HexColor("#EEF5F1")
@@ -76,9 +85,9 @@ add("The application helps a student decide what to build. Discover proposes con
 story.append(table([
     ["Verified locally", "Observed result"],
     ["Public evidence corpus", f"{metrics['corpus']['total']:,} cards across Hacker News, GitHub and npm"],
-    ["Known-item retrieval", f"{metrics['queries']} queries, Recall@5 {metrics['recall_at_5']:.2f}, MRR@5 {metrics['mrr_at_5']:.2f}"],
+    ["Known-item retrieval", f"{metrics['queries']} queries, Recall@5 {metrics['recall_at_5']:.2f}, MRR@5 {metrics['mrr_at_5']:.3f}"],
     ["Application verification", "Register, profile, approval, clarification, Discover, Validate, challenge, versioning, history and trace"],
-    ["Implementation status", "Local system verified. Model training and external delivery evidence remain open."],
+    ["Implementation status", "Local application and retrieval verified. Kubernetes deployment and model training were not done."],
 ], [155, 342]))
 story.append(Spacer(1, 20))
 add("Architecture", "Section")
@@ -91,21 +100,22 @@ story.append(table([
 ], [133, 364]))
 story.append(PageBreak())
 section("WORKFLOWS AND VERDICT", "How the decision is computed")
-add("The validation workflow retrieves evidence, runs four scoring groups, then sends six dimensions to M11. A missing citation causes abstention. Scores in the local run were produced by versioned rules and computed evidence features.")
+add("The validation workflow retrieves evidence, runs four scoring groups, then sends six dimensions to M11. A missing citation causes abstention. Scores in the local run were produced by rule-based scorers using computed evidence features.")
 story.append(table([
     ["Gate", "Decision when the gate fails"],
     ["Evidence", "INSUFFICIENT EVIDENCE. Require at least three cited records across two platforms."],
     ["Feasibility", "NO-GO. Name the hours gap against the student's capacity."],
     ["Risk", "NO-GO. Name any supplied blocker. Automatic blocker detection is still limited."],
-    ["Duplicate", "NO-GO for a reported direct duplicate unless differentiation reaches 3."],
+    ["Duplicate", "NO-GO for a detected direct duplicate. Other reported duplicates can pass when differentiation reaches 3."],
 ], [125, 372]))
 story.append(Spacer(1, 11))
 add("When all gates pass, scores are weighted by the student's goal and divided by five. GO starts at 70, with a 1.5 floor across the first five dimensions. NO-GO is below 50 and the remaining scored results are PIVOT. A confidence below 0.5 or an abstained dimension produces INSUFFICIENT EVIDENCE.")
-add("A challenge requires an exact excerpt linked to the dimension. An accepted challenge lowers its score by 0.5, capped at one point, and confidence by 0.1 per accepted objection. The critic verifies citation and excerpt matching. Semantic objection adjudication remains incomplete.")
+add("Challenge", "Label")
+add("The critic judges a challenge against the selected dimension's stored cited evidence. A citation is supported when its quote shares at least two distinct relevant terms with the idea. Supported citations are defended. Unsupported citations are removed and the verdict is recalculated. Pasting an excerpt does not change a score on its own. A 0.5-point penalty requires a Skeptic objection with a critic-verified evidence ID.")
+add("Discover", "Label")
+add("Discover runs a debate of up to three rounds seeded from existing corpus items. It repackages gaps and workflows found in those items and does not invent original ideas. In each round the Skeptic searches the KB, and the critic checks the cited records for relevance. Duplicate proposals and proposals defeated by verified evidence are dropped. Survivors are validated and ranked, and the result records the debate and evidence IDs.")
 add("Worked example", "Label")
 add("Portfolio weights of 15, 15, 15, 25, 10 and 20 and scores of 3.5, 2, 3, 4, 3.5 and 4.5 produce 70.5. Reducing the feasibility weight by 20% and redistributing it proportionally reduces the score to 69.87, which yields PIVOT. The unperturbed card is GO, BORDERLINE.")
-add("Threshold verification", "Label")
-add("The test suite checks the worked example, evidence precedence, effort and risk failures, the duplicate rule, threshold boundaries, floor and challenge penalties. A before-and-after confusion matrix would require an independent labelled verdict set. That calibration was not run.")
 story.append(PageBreak())
 section("KNOWLEDGE BASE AND OPERATIONS", "Live data and measured retrieval")
 source_rows = [["Public source", "Snapshot cards", "Record type"]]
@@ -115,36 +125,41 @@ for source, title, description in [("github", "GitHub REST", "Public repository 
     source_rows.append([title, str(metrics["corpus"]["sources"][source]), description])
 story.append(table(source_rows, [159, 94, 244]))
 story.append(Spacer(1, 13))
-add("The index deduplicates canonical URLs and chunks normalized text. Retrieval blends SQLite FTS5 ranking, hashed term-vector similarity and term overlap. A versioned snapshot supports repeatable reloads. Cross-platform independence is approximated by distinct record URLs and platforms.")
-add("Twenty hand-written known-item queries were derived from this public corpus. One expected URL was recorded for each query. The expected URL was returned first for all 20 queries in the frozen snapshot. This estimates known-item lookup on selected records. Broad relevance and independent judgement of all returned results remain unmeasured.")
+add("The index deduplicates canonical URLs and chunks normalized text. Retrieval blends SQLite FTS5 ranking, similarity between hashed term vectors and term overlap. A versioned snapshot supports repeatable reloads. Cross-platform independence is approximated by distinct record URLs and platforms.")
+add("Twenty hand-written known-item queries were derived from this public corpus. One expected URL was recorded for each query. The rerun found the expected URL in the top five for all 20 queries. It ranked first for 19 queries and second for one, yielding Recall@5 of " + f"{metrics['recall_at_5']:.2f}" + " and MRR@5 of " + f"{metrics['mrr_at_5']:.3f}" + ". This estimates known-item lookup on selected records. Broad relevance and independent judgement of all returned results remain unmeasured.")
 add(f"Between the first and second observations, the corpus grew from {drift['initial_cards']:,} to {drift['later_cards']:,} cards. GitHub added {drift['source_count_deltas'].get('github', 0)} and npm added {drift['source_count_deltas'].get('npm', 0)}. Recall@5 stayed at {drift['recall_at_5_after']:.2f} on the selected queries.")
 add("AgenticOps", "Label")
-add("The browser walkthrough exercised real workflow transitions, event streaming and trace persistence. The dashboard shows event counts and measured latencies for recorded tool and scorer operations. Local calls incurred no metered model charges. The approval screen shows the configured planning estimate.")
+add("The browser walkthrough exercised real workflow transitions, event streaming and trace persistence. The dashboard shows event counts and measured latencies for recorded tool and scorer operations. Local calls incurred no metered model charges. The approval screen shows a simulated planning estimate.")
 add("Model training and comparison", "Label")
-add("The repository includes the LoRA training scaffold, /score endpoint, hosted fallback and comparison harness. The minimum 300 labelled examples and 60 human checks, training run, held-out comparison and failure-case analysis still need to be completed. No model performance values are reported.")
+add("The repository includes the LoRA training scaffold, /score endpoint, hosted fallback and comparison harness. Fine-tuning and human labelling were not done. The 300 labelled examples, 60 human checks, held-out comparison and confusion matrices are incomplete. There are no measured model performance values.")
 story.append(PageBreak())
 section("PLATFORM AND SUBMISSION", "Deployment inputs and outstanding evidence")
 story.append(table([
-    ["Deliverable", "Status and evidence"],
-    ["Docker and Compose", "Image definitions and Compose configuration are included. No successful image build or Compose startup was observed in the available workspace."],
-    ["CI and Jenkins", "PR checks and a Jenkinsfile are provided. GitHub returned a 403 write error. Required checks, CI runs, Jenkins runs and the merge-conflict PR remain unverified."],
-    ["Kubernetes", "Manifests include probes, starting resource settings, persistent claims, ingestion scheduling and egress NetworkPolicy. A live rollout, rollback, resource measurement and network test are pending."],
-    ["Workflow evidence", "The appendix shows browser captures from local services, including one run against the live corpus."],
-    ["Individual contribution", "AI usage and decision records are included. The contribution record is unsigned. Course staff must confirm any solo exception for the required partner review and signatures."],
-], [133, 364]))
+    ["Status", "Deliverables and evidence"],
+    ["Completed and verified (evidence attached)", "Local app walkthrough and 20-query retrieval evaluation. See the screenshot appendix and docs/evidence/live-retrieval.json."],
+    ["Written, not yet run", "Kubernetes deployment manifests, Jenkins pipeline and fine-tuning scripts. No Kubernetes deployment, Jenkins runs or fine-tuning were completed."],
+    ["Not completed", "Human labels and confusion matrices. There are no measured model comparison results."],
+], [154, 343]))
+add("Docker image builds and seven-service Docker Compose were reported run locally and verified by the project author. The services were gateway, kb, tools, scouts, agentops, postgres and redis. Docker run evidence was not available for this report revision.")
+add("The project was completed solo. Instructor approval for solo work was not obtained. The contribution record is unsigned.")
 story.append(Spacer(1, 12))
-add("Implementation limits", "Label")
-add("The local system uses one gateway worker and keeps active workflow state in memory. Scorer rules approximate decision signals. The niche and gap analyst uses tags and lightweight heuristics. Production authentication, semantic gap validation, persistent workflow recovery and distributed scaling require additional work.")
-add("Project references", "Label")
-add("CS4032 Semester Project Description and companion Guide. The submitted source snapshot and evaluation JSON retain the public record URLs used to verify retrieval.")
+add("Known limits and next steps", "Section")
+add("Scoring and budget. The verified workflow uses rule-based scorers and a simulated budget. Train and evaluate the scorer with human labels, and replace the simulated estimate with measured cost tracking.")
+add("Retrieval and tags. The evaluation covers known-item lookups only. Add independently judged open-ended queries. About 51% of the cards lack niche tags (825 of 1,621). Improve tagging before relying on niche coverage.")
+add("Deployment. Most services run inside the gateway process. The Kubernetes configuration has no deployed Postgres, Redis, dedicated vector store or Ingress. Separate the services and verify those dependencies in a deployed cluster.")
+add("CI. The workflow lacks dedicated lint and Kubernetes manifest validation steps. Add both and run the pipeline against the deployment configuration.")
+add("Screenshot provenance", "Label")
+add("scripts/capture_demo.py captured the profile and approval screens, then timed out waiting for the clarification field. A separate Chromium run against the same application and public corpus captured the four requested demo screenshots.")
 for name, caption in captions.items():
     story.append(PageBreak())
     section("SCREENSHOT APPENDIX", name.split("-", 1)[1].replace("-", " ").title())
     add(caption)
-    path = screens / f"{name}.png"
-    width, height = ImageReader(str(path)).getSize()
+    with ZipFile(screens) as archive:
+        image = BytesIO(archive.read(f"{name}.png"))
+    width, height = ImageReader(image).getSize()
     scale = min(497 / width, 580 / height)
-    story.append(Image(str(path), width=width * scale, height=height * scale, hAlign="LEFT"))
+    image.seek(0)
+    story.append(Image(image, width=width * scale, height=height * scale, hAlign="LEFT"))
 document = SimpleDocTemplate(sys.argv[1], pagesize=(595.28, 841.89), rightMargin=49, leftMargin=49,
                              topMargin=48, bottomMargin=58, title="Idea Go / No-Go - Solo Project",
                              author="Umm-e-Sulaim Rana")
