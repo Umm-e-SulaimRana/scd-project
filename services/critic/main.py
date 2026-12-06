@@ -1,7 +1,7 @@
-"""Conservative citation checking for challenges."""
-import re
-
+"""Review stored citations and independently verify Skeptic evidence."""
 from fastapi import FastAPI
+
+from services.kb.main import relevant_terms
 
 app = FastAPI(title="M12 Critic")
 
@@ -14,10 +14,10 @@ def health():
 
 @app.post("/check")
 def check(request: dict):
-    evidence = {item["evidence_id"]: item["quote"] for item in request["evidence"]}
-    quote = evidence.get(request.get("evidence_id"))
-    excerpt = " ".join(request.get("excerpt", "").casefold().split())
-    supported = bool(quote and len(re.findall(r"\w+", excerpt)) >= 4
-                     and excerpt in " ".join(quote.casefold().split()))
-    return {"supported": supported, "reason": "Verified quoted excerpt." if supported
-            else "Provide an exact excerpt of at least four words from a cited item."}
+    idea_terms = set(relevant_terms(request["idea"]))
+    supported = [
+        item["evidence_id"] for item in request["evidence"]
+        if len(idea_terms.intersection(relevant_terms(item["quote"]))) >= 2
+    ]
+    unsupported = [item["evidence_id"] for item in request["evidence"] if item["evidence_id"] not in supported]
+    return {"supported_ids": supported, "unsupported_ids": unsupported}

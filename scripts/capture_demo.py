@@ -61,12 +61,10 @@ def main():
             article = page.locator("#results article").first
             sources = article.locator("table a")
             if sources.count():
-                excerpt = " ".join((sources.first.get_attribute("title") or "").split()[:10])
                 article.get_by_text("Challenge a claim").click()
-                article.get_by_label("Quoted excerpt").fill(excerpt)
                 article.get_by_role("button", name="Check challenge").click()
-                expect(page.get_by_text("Verified quoted excerpt.")).to_be_visible()
-                capture("05b-challenge", "Critic verified an exact excerpt from an actual cited public record.")
+                expect(page.locator("#notice")).to_have_text(re.compile("defended|Unsupported citations removed"))
+                capture("05b-challenge", "Critic reviewed the selected dimension’s stored public citations.")
             start(page, args.live_query, "24", workflow="discover")
             try:
                 expect(page.locator("#results").get_by_role("heading", name=re.compile("assistant:")).first).to_be_visible(timeout=20000)

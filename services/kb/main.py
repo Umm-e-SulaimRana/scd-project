@@ -136,10 +136,14 @@ def stats():
     }
 
 
+def relevant_terms(text):
+    stop_words = {"a", "an", "and", "for", "in", "of", "on", "or", "the", "to", "with"}
+    return list(dict.fromkeys(term for term in tokens(text) if term not in stop_words))
+
+
 @app.post("/search")
 def search(request: Search):
-    stop_words = {"a", "an", "and", "for", "in", "of", "on", "or", "the", "to", "with"}
-    terms = list(dict.fromkeys(term for term in tokens(request.query) if term not in stop_words))[:40]
+    terms = relevant_terms(request.query)[:40]
     if not terms:
         return {"evidence": []}
     expression = " OR ".join(f'"{term}"' for term in terms)

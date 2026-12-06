@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from services.gateway import store
 from services.gateway.main import app
 from services.kb.main import Batch, Card, Search, ingest, search
 from services.validators.main import feasibility
@@ -38,13 +39,17 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(assess({**weak, "evidence_summary": {"n_sources": 2, "n_platforms": 2},
                                  "effort_hours_estimate": 1000})["verdict"], "INSUFFICIENT EVIDENCE")
 
-    def test_threshold_floor_and_accepted_challenge(self):
+    def test_threshold_floor_and_verified_skeptic_penalty(self):
         self.assertEqual(assess(request_for([2.5] * 6))["verdict"], "PIVOT")
         self.assertEqual(assess(request_for([1, 5, 5, 5, 5, 5]))["verdict"], "PIVOT")
         body = request_for([4] * 6)
-        result = assess({**body, "accepted_objections": [{"dimension": "risk"}] * 3})
-        self.assertEqual(result["scores"][4]["score"], 3)
-        self.assertAlmostEqual(result["scores"][4]["confidence"], 0.5)
+        verified = {"dimension": "risk", "agent": "Skeptic", "verified": True, "evidence_id": "card#c0"}
+        result = assess({**body, "evidence": [{"evidence_id": "card#c0"}], "accepted_objections": [
+            verified, verified, {**verified, "evidence_id": "unknown"},
+            {**verified, "agent": "User"}, {**verified, "verified": False},
+        ]})
+        self.assertEqual(result["scores"][4]["score"], 3.5)
+        self.assertEqual(result["scores"][4]["confidence"], 0.8)
 
 
 class GatewayTest(unittest.TestCase):
@@ -99,6 +104,71 @@ class GatewayTest(unittest.TestCase):
         self.assertTrue(idea["debate"])
         self.assertEqual(len(idea["verdict"]["scores"]), 6)
         self.assertTrue(idea["verdict"]["evidence"])
+
+    def seed_challenge(self, quotes):
+        request = request_for([4] * 6)
+        evidence = [
+            {"evidence_id": f"card-{index}#c0", "quote": quote, "source": "github",
+             "url": f"https://fixture.invalid/{index}"}
+            for index, quote in enumerate(quotes)
+        ]
+        request["evidence"] = evidence
+        for score in request["scores"]:
+            score["evidence_ids"] = []
+        request["scores"][4]["evidence_ids"] = [item["evidence_id"] for item in evidence]
+        store.save_ideas("student@example.invalid", [{
+            "id": "fixture", "text": "Campus laundry dashboard", "request": request,
+            "verdict": assess(request),
+        }])
+        return evidence
+
+    def test_challenge_defends_relevant_citation_without_penalty_or_revision(self):
+        evidence = self.seed_challenge(["Students need campus laundry alerts."])
+        response = self.client.post("/ideas/fixture/challenge", json={
+            "dimension": "risk", "evidence_id": evidence[0]["evidence_id"], "excerpt": evidence[0]["quote"],
+        })
+        result = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(result["status"], "defended")
+        self.assertEqual(result["idea"]["verdict"]["scores"][4]["score"], 4)
+        self.assertEqual(len(self.client.get("/ideas/fixture/versions").json()), 1)
+
+    def test_challenge_removes_unsupported_citation_and_recalculates(self):
+        evidence = self.seed_challenge(["An irrigation controller for gardens."])
+        result = self.client.post("/ideas/fixture/challenge", json={
+            "dimension": "risk", "evidence_id": evidence[0]["evidence_id"], "excerpt": evidence[0]["quote"],
+        }).json()
+        self.assertEqual(result["status"], "revised")
+        self.assertEqual(result["removed_ids"], [evidence[0]["evidence_id"]])
+        self.assertEqual(result["idea"]["verdict"]["version"], 2)
+        self.assertEqual(result["idea"]["verdict"]["evidence"], [])
+        self.assertIsNone(result["idea"]["verdict"]["scores"][4]["score"])
+        self.assertEqual(result["idea"]["verdict"]["verdict"], "INSUFFICIENT EVIDENCE")
+
+    def test_discover_caps_debate_and_drops_verified_duplicates_and_covered_gaps(self):
+        self.add_cards(("Campus laundry timer", "github"), ("Library book alerts", "npm"),
+                       ("Robotics club calendar", "hackernews"))
+        proposals = [
+            {"title": title, "text": text, "focus": focus, "summary": text, "evidence_ids": ["gap#c0"]}
+            for title, text, focus in [
+                ("Campus laundry timer", "Campus laundry timer", "Campus laundry timer"),
+                ("Library announcements assistant", "Share library book alerts with student clubs",
+                 "Library book alerts"),
+                ("Robotics calendar", "Robotics club calendar for volunteer event planning", "Robotics"),
+                ("Fourth proposal", "Fourth proposal", "Fourth proposal"),
+            ]
+        ]
+        with patch("services.orchestrator.main.propose", return_value={"ideas": proposals}):
+            response = self.client.post("/runs/discover", json={"text": "campus laundry"})
+            result = self.wait(response.json()["run_id"], "completed")["result"]
+        self.assertEqual([item["title"] for item in result["ideas"]], ["Robotics calendar"])
+        self.assertEqual({row["round"] for row in result["debate"]}, {1, 2, 3})
+        for number, action in [(1, "dropped_duplicate"), (2, "defeated")]:
+            events = [entry for entry in result["debate"] if entry["round"] == number]
+            verified = next(entry for entry in events if entry.get("action") == "verified")
+            objection = next(entry for entry in events if entry.get("action") == "objection")
+            self.assertEqual(verified["evidence_id"], objection["evidence_id"])
+            self.assertTrue(any(entry.get("action") == action for entry in events))
 
     def add_cards(self, *names):
         ingest(Batch(cards=[

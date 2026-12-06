@@ -24,11 +24,8 @@ def propose(request: dict):
         ideas.append({
             "title": f"{niche.title()} assistant: {subject}",
             "summary": f"Build a small tool to address the workflow described in {gap['evidence_id']}.",
-            "text": f"{niche} {subject}", "evidence_ids": [gap["evidence_id"]],
-            "debate": [
-                {"agent": "Ideator", "claim": "A narrowly scoped workflow tool may help."},
-                {"agent": "Gap Analyst", "evidence_id": gap["evidence_id"]},
-                {"agent": "Skeptic", "claim": "A single question establishes a candidate problem only."},
-            ],
+            "text": f"{niche} workflow assistant to help users address this problem: {subject}",
+            "focus": subject,
+            "evidence_ids": [gap["evidence_id"]],
         })
-    return {"ideas": ideas[:3]}
+    return {"ideas": ideas}

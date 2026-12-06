@@ -120,13 +120,10 @@ function showVerdict(idea, parent) {
     option.value = JSON.stringify([score.dimension, id]);
     selection.append(option);
   }
-  const quote = make("input");
-  quote.placeholder = "Paste the relevant quoted excerpt";
-  quote.setAttribute("aria-label", "Quoted excerpt");
-  challenge.append(selection, quote);
+  challenge.append(selection);
   if (selection.options.length) addAction(challenge, "Check challenge", async () => {
     const [dimension, evidence_id] = JSON.parse(selection.value);
-    const result = await api(`/ideas/${idea.id}/challenge`, "POST", {dimension, evidence_id, excerpt: quote.value});
+    const result = await api(`/ideas/${idea.id}/challenge`, "POST", {dimension, evidence_id});
     notice(result.reason);
     if (result.idea) { const box = make("div"); showVerdict(result.idea, box); card.replaceWith(box.firstChild); }
   });
@@ -171,6 +168,16 @@ get("#run-form").onsubmit = guard(async event => {
       const ideas = completed.result?.ideas ?? [];
       if (completed.status === "failed") notice("The run failed. Check AgenticOps for details.");
       else if (!ideas.length) notice("No evidence-backed ideas were found for this niche.");
+      if (completed.result?.debate?.length) {
+        const debate = make("details");
+        debate.append(make("summary", "Discover debate"));
+        for (const entry of completed.result.debate) {
+          const detail = [entry.claim ?? label(entry.action ?? ""), entry.evidence_id,
+            entry.evidence_ids?.join(", ")].filter(Boolean).join(" · ");
+          debate.append(make("p", `Round ${entry.round} · ${entry.agent} · ${detail}`));
+        }
+        get("#results").append(debate);
+      }
       for (const idea of ideas) showVerdict(idea, get("#results"));
     }
   });

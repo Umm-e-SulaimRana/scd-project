@@ -11,8 +11,9 @@ import httpx
 
 from services.agentops.main import TraceEvent, trace
 from services.analyst.main import analyse
+from services.critic.main import check
 from services.ideation.main import propose
-from services.kb.main import Search, cards, search, tokens
+from services.kb.main import Search, cards, relevant_terms, search, tokens
 from services.orchestrator.cache import cached_scores
 from services.scouts.main import ScoutRequest, scout
 from services.validators.main import score
@@ -109,7 +110,7 @@ def find_duplicate(text, evidence):
     return duplicate
 
 
-async def validate(run, text, effort, idea_id=None, version=1, evidence=None):
+async def validate(run, text, effort, idea_id=None, version=1, evidence=None, accepted_objections=()):
     started = time.perf_counter()
     evidence = await retrieve(text) if evidence is None else evidence
     event(run, "tool_call", "Knowledge Base", {"citations": len(evidence)},
@@ -127,6 +128,7 @@ async def validate(run, text, effort, idea_id=None, version=1, evidence=None):
     event(run, "tool_call", "Redis" if cache_hit else "Validators",
           {"cache_hit": cache_hit, "dimensions": len(scores)}, (time.perf_counter() - started) * 1000)
     cited_ids = {evidence_id for item in scores for evidence_id in item["evidence_ids"]}
+    cited_ids.update(item["evidence_id"] for item in accepted_objections)
     cited = [item for item in evidence if item["evidence_id"] in cited_ids]
     duplicate = find_duplicate(text, evidence)
     request = {
@@ -138,15 +140,61 @@ async def validate(run, text, effort, idea_id=None, version=1, evidence=None):
         },
         "risk_blockers": find_risk_blockers(text), "duplicate_product": duplicate,
         "direct_duplicate": duplicate is not None,
-        "accepted_objections": [],
+        "accepted_objections": list(accepted_objections),
     }
     event(run, "agent_started", "Verdict Engine", {"idea_id": request["idea_id"]})
     result = await call("verdict", "/verdict", lambda: asyncio.to_thread(assess, request), request)
     return {"id": request["idea_id"], "title": text[:100], "text": text, "verdict": result, "request": request}
 
 
+async def debate_round(run, suggestion, number):
+    text = suggestion["text"]
+    # Lead with the gap terms so a long niche description cannot displace them.
+    query = " ".join(relevant_terms(f"{suggestion['title']} {text}"))
+    evidence = await retrieve(query)
+    debate = [
+        {"round": number, "agent": "Ideator", "claim": suggestion["summary"],
+         "evidence_ids": suggestion["evidence_ids"]},
+        {"round": number, "agent": "Skeptic", "action": "searched", "query": query,
+         "evidence_ids": [item["evidence_id"] for item in evidence]},
+    ]
+    match = next(
+        (item for item in evidence if find_duplicate(text, [item])
+         or find_duplicate(suggestion["title"], [item])), None
+    )
+    if match:
+        debate.append({"round": number, "agent": "Skeptic", "action": "objection",
+                       "evidence_id": match["evidence_id"], "claim": "An existing card duplicates this idea."})
+    competitors = [
+        item for item in evidence if item["source"].casefold() in {"github", "npm"}
+        and item["evidence_id"] not in suggestion["evidence_ids"]
+    ]
+    covers_gap = next((item for item in competitors if find_duplicate(suggestion["focus"], [item])), None)
+    candidate = match or covers_gap or (competitors[0] if competitors else None)
+    if not candidate:
+        return debate, evidence, [], False
+    objection = {"round": number, "agent": "Skeptic", "dimension": "competition",
+                 "evidence_id": candidate["evidence_id"]}
+    if not match:
+        debate.append({**objection, "action": "objection",
+                       "claim": (f"Existing product covers the proposed gap: {candidate['card_name']}."
+                                 if covers_gap else f"Potential competitor: {candidate.get('card_name') or candidate['url']}.")})
+    review = check({"idea": text, "evidence": evidence})
+    verified = candidate["evidence_id"] in review["supported_ids"]
+    debate.append({"round": number, "agent": "Critic", "action": "verified" if verified else "rejected",
+                   "evidence_id": candidate["evidence_id"]})
+    dropped = bool(match or (covers_gap and verified))
+    if dropped:
+        debate.append({"round": number, "agent": "Orchestrator",
+                       "action": "dropped_duplicate" if match else "defeated",
+                       "evidence_id": candidate["evidence_id"], "verified": verified})
+    event(run, "debate_review", "Critic", {"round": number, "verified": verified, "dropped": dropped})
+    return debate, evidence, [{**objection, "verified": True}] if verified else [], dropped
+
+
 async def execute(run, persist):
     transition(run, "running")
+    debate = []
     try:
         event(run, "agent_started", "Orchestrator", {"workflow": run["kind"]})
         if run["deep_search"]:
@@ -184,13 +232,20 @@ async def execute(run, persist):
             event(run, "agent_started", "Ideator", {"gaps": len(niche_result["gaps"])})
             suggestions = propose({"niche": run["text"], "gaps": niche_result["gaps"]})["ideas"]
             ideas = []
-            for suggestion in suggestions:
-                idea = await validate(run, suggestion["text"], run["effort"] or 24)
+            for number, suggestion in enumerate(suggestions[:3], 1):
+                round_debate, evidence, accepted, dropped = await debate_round(run, suggestion, number)
+                debate.extend(round_debate)
+                if dropped:
+                    continue
+                idea = await validate(run, suggestion["text"], run["effort"] or 24,
+                                      evidence=evidence, accepted_objections=accepted)
                 ideas.append({**idea, "title": suggestion["title"], "summary": suggestion["summary"],
-                              "debate": suggestion["debate"]})
+                              "debate": round_debate})
             ideas.sort(key=lambda idea: -(idea["verdict"]["score"] or 0))
         await asyncio.to_thread(persist, run["owner"], ideas)
         run["result"] = {"ideas": [{key: value for key, value in idea.items() if key != "request"} for idea in ideas]}
+        if run["kind"] == "discover":
+            run["result"]["debate"] = debate
         transition(run, "completed")
         event(run, "done", "Orchestrator", {"ideas": len(ideas)})
     except (Exception, asyncio.CancelledError) as exc:
