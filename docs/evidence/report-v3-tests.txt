@@ -1,0 +1,25 @@
+test_run_trace_isolated_and_metrics_aggregate (test_agentops.TraceTest.test_run_trace_isolated_and_metrics_aggregate) ... ok
+test_ingestion_retrieval_and_filters (test_evidence.KnowledgeBaseTest.test_ingestion_retrieval_and_filters) ... ok
+test_connectors_normalize_public_records (test_evidence.ScoutsTest.test_connectors_normalize_public_records) ... ok
+test_disallowed_domain (test_evidence.ToolsTest.test_disallowed_domain) ... ok
+test_robots_rate_limit_sanitization_and_cache (test_evidence.ToolsTest.test_robots_rate_limit_sanitization_and_cache) ... ok
+test_approval_question_sse_verdict_versions (test_workflows.GatewayTest.test_approval_question_sse_verdict_versions) ... ok
+test_challenge_defends_relevant_citation_without_penalty_or_revision (test_workflows.GatewayTest.test_challenge_defends_relevant_citation_without_penalty_or_revision) ... ok
+test_challenge_removes_unsupported_citation_and_recalculates (test_workflows.GatewayTest.test_challenge_removes_unsupported_citation_and_recalculates) ... ok
+test_discover_caps_debate_and_drops_verified_duplicates_and_covered_gaps (test_workflows.GatewayTest.test_discover_caps_debate_and_drops_verified_duplicates_and_covered_gaps) ... ok
+test_discover_cites_fixture_and_retrieves_ranked_ideas (test_workflows.GatewayTest.test_discover_cites_fixture_and_retrieves_ranked_ideas) ... ok
+test_duplicate_title_blocks_validate_with_product_name_and_url (test_workflows.GatewayTest.test_duplicate_title_blocks_validate_with_product_name_and_url) ... ok
+test_password_storage_blocks_validate_without_corpus_evidence (test_workflows.GatewayTest.test_password_storage_blocks_validate_without_corpus_evidence) ... ok
+test_root_and_asset_routes (test_workflows.GatewayTest.test_root_and_asset_routes) ... ok
+test_search_rounds_up_short_query_overlap_and_returns_fewer_than_limit (test_workflows.GatewayTest.test_search_rounds_up_short_query_overlap_and_returns_fewer_than_limit) ... ok
+test_weak_overlaps_leave_validate_without_evidence (test_workflows.GatewayTest.test_weak_overlaps_leave_validate_without_evidence) ... ok
+test_scores_overlap_with_skills_and_interests (test_workflows.LearningScoreTest.test_scores_overlap_with_skills_and_interests) ... ok
+test_config_changes_threshold_and_gate_outputs (test_workflows.VerdictTest.test_config_changes_threshold_and_gate_outputs) ... ok
+test_gate_order_and_values (test_workflows.VerdictTest.test_gate_order_and_values) ... ok
+test_threshold_floor_and_verified_skeptic_penalty (test_workflows.VerdictTest.test_threshold_floor_and_verified_skeptic_penalty) ... ok
+test_worked_example_and_borderline (test_workflows.VerdictTest.test_worked_example_and_borderline) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 1.142s
+
+OK
