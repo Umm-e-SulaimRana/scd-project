@@ -20,7 +20,7 @@ def score_dimension(dimension, estimate, evidence, reason, features):
         "confidence": min(0.72, 0.25 + 0.12 * len({item["url"] for item in evidence})) if evidence else 0,
         "evidence_ids": [item["evidence_id"] for item in evidence[:5]], "features": features,
         "reason": reason if evidence else "No relevant cited material. The scorer abstained.",
-        "rubric_version": f"{dimension}@v1", "model": "rule-baseline",
+        "rubric_version": f"{dimension}@v2", "model": "rule-baseline",
     }
 
 
