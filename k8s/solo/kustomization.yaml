@@ -21,3 +21,4 @@ configMapGenerator:
       - VALIDATORS_URL=http://validators:8000
       - VERDICT_URL=http://verdict:8000
       - CRITIC_URL=http://critic:8000
+      - AGENTOPS_URL=http://agentops:8000

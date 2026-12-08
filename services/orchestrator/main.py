@@ -46,10 +46,18 @@ def event(run, kind, agent, detail, latency_ms=0):
         "ts": datetime.now(timezone.utc).isoformat(),
     }
     run["events"].append(entry)
-    trace(TraceEvent(
+    record = TraceEvent(
         run_id=run["id"], agent=agent, action=kind, status="error" if kind == "error" else "ok",
-        latency_ms=latency_ms, cost_usd=0,
-    ))
+        latency_ms=latency_ms, cost_usd=0, cache_hit=detail.get("cache_hit", False),
+    )
+    if base := os.getenv("AGENTOPS_URL"):
+        try:
+            httpx.post(base + "/trace", json=record.model_dump(mode="json"), timeout=1,
+                       trust_env=False).raise_for_status()
+            return
+        except httpx.HTTPError:
+            pass
+    trace(record)
 
 
 @app.get("/health")

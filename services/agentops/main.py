@@ -20,6 +20,7 @@ class TraceEvent(BaseModel):
     status: str
     latency_ms: float = Field(ge=0)
     cost_usd: float = Field(ge=0)
+    cache_hit: bool = False
     rubric_version: str | None = None
     prompt_version: str | None = None
     ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

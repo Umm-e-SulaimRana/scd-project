@@ -23,9 +23,11 @@ jobs:
       - run: python -m compileall -q services jobs eval tests
       - run: python -m unittest discover -s tests -v
       - run: python -m eval.run_retrieval
+      - run: python -m eval.live_retrieval eval/live_queries.jsonl --snapshot data/live-cards.jsonl --min-mrr 0.975
       - name: Render Kubernetes manifests
         run: kubectl kustomize k8s/solo > /tmp/idea-manifests.yaml
       - run: node --check services/gateway/web/app.js
+      - run: node --test tests/verdict-ui.test.cjs
   image-scans:
     runs-on: ubuntu-latest
     strategy:

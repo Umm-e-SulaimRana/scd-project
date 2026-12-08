@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-public-corpus
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 160
+  template:
+    metadata:
+      labels: {app: seed-public-corpus}
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: seed
+          image: idea-ingestion:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "snapshot.py"]
+          args: ["restore", "live-cards.jsonl"]
+          env:
+            - {name: KB_URL, value: "http://kb:8000"}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
