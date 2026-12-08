@@ -19,7 +19,7 @@ except ImportError:
 
 from services.critic.main import check
 from services.gateway import store
-from services.orchestrator.main import execute, stream, validate
+from services.orchestrator.main import dispatch_validation, execute, stream
 from services.verdict.main import DIMENSIONS, assess
 
 app = FastAPI(title="Idea Go/No-Go")
@@ -233,7 +233,7 @@ async def whatif(idea_id: str, body: Start, owner: str = Depends(user)):
     latest = rows[0]
     run = {"id": uuid4().hex, "profile": store.profile(owner), "events": []}
     effort = body.effort or latest["request"]["effort_hours_estimate"]
-    idea = await validate(run, body.text, effort, idea_id, latest["verdict"]["version"] + 1)
+    idea = await dispatch_validation(run, body.text, effort, idea_id, latest["verdict"]["version"] + 1)
     store.save_ideas(owner, [idea])
     return public(idea)
 

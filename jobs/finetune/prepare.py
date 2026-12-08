@@ -18,9 +18,14 @@ def main():
         raise SystemExit("Require 300 labels, 60 human-reviewed labels and at least five distinct ideas")
     if {row["dimension"] for row in rows} != set(DIMENSIONS):
         raise SystemExit("Labels must cover all six rubric dimensions")
-    random.Random(4032).shuffle(ideas)
-    threshold = max(1, len(ideas) // 5)
-    held_out = set(ideas[:threshold])
+    # Reserve all ideas with reviewed examples for evaluation.
+    held_out = {row["idea_id"] for row in rows if row.get("human_reviewed")}
+    remaining = sorted(set(ideas) - held_out)
+    if not remaining:
+        raise SystemExit("Require training ideas separate from the human-reviewed evaluation ideas")
+    random.Random(4032).shuffle(remaining)
+    additional = min(max(0, len(ideas) // 5 - len(held_out)), len(remaining) - 1)
+    held_out.update(remaining[:additional])
     args.output.mkdir(parents=True, exist_ok=True)
     with (args.output / "train.jsonl").open("w") as train, (args.output / "test.jsonl").open("w") as test:
         for row in rows:

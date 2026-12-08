@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 import httpx
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
 
 from services.agentops.main import TraceEvent, trace
 from services.analyst.main import analyse
@@ -18,6 +20,8 @@ from services.orchestrator.cache import cached_scores
 from services.scouts.main import ScoutRequest, scout
 from services.validators.main import score
 from services.verdict.main import assess
+
+app = FastAPI(title="M3 Orchestrator")
 
 RUN_BUDGET = float(os.getenv("RUN_BUDGET_USD", "0.01"))
 DEEP_SEARCH_ESTIMATE = 0.02
@@ -48,16 +52,22 @@ def event(run, kind, agent, detail, latency_ms=0):
     ))
 
 
-async def call(service, path, local, payload=None):
+@app.get("/health")
+@app.get("/ready")
+def health():
+    return {"status": "ok"}
+
+
+async def call(service, path, local, payload=None, timeout=8):
     base = os.getenv(f"{service.upper()}_URL")
     for attempt in range(2):
         try:
             if base:
-                async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
+                async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
                     response = await client.post(base + path, json=payload)
                     response.raise_for_status()
                     return response.json()
-            return await asyncio.wait_for(local(), timeout=8)
+            return await asyncio.wait_for(local(), timeout=timeout)
         except (TimeoutError, httpx.TransportError):
             if attempt:
                 raise
@@ -123,7 +133,7 @@ async def validate(run, text, effort, idea_id=None, version=1, evidence=None, ac
     ]}
     started = time.perf_counter()
     scores, cache_hit = await cached_scores(
-        score_key, lambda: call("validators", "/score", lambda: score(payload), payload)
+        score_key, lambda: call("validators", "/score", lambda: score(payload), payload, timeout=30)
     )
     event(run, "tool_call", "Redis" if cache_hit else "Validators",
           {"cache_hit": cache_hit, "dimensions": len(scores)}, (time.perf_counter() - started) * 1000)
@@ -145,6 +155,23 @@ async def validate(run, text, effort, idea_id=None, version=1, evidence=None, ac
     event(run, "agent_started", "Verdict Engine", {"idea_id": request["idea_id"]})
     result = await call("verdict", "/verdict", lambda: asyncio.to_thread(assess, request), request)
     return {"id": request["idea_id"], "title": text[:100], "text": text, "verdict": result, "request": request}
+
+
+async def dispatch_validation(run, text, effort, idea_id=None, version=1):
+    if not (base := os.getenv("ORCHESTRATOR_URL")):
+        return await validate(run, text, effort, idea_id, version)
+    event(run, "agent_started", "Orchestrator", {"workflow": "validate"})
+    payload = {"run_id": run["id"], "profile": run["profile"], "text": text,
+               "effort": effort, "idea_id": idea_id, "version": version}
+    async with httpx.AsyncClient(timeout=40, trust_env=False) as client:
+        async with client.stream("POST", base + "/validate", json=payload) as response:
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                message = json.loads(line)
+                if "idea" in message:
+                    return message["idea"]
+                run["events"].append(message["event"])
+    raise RuntimeError("Orchestrator ended without returning a verdict")
 
 
 async def debate_round(run, suggestion, number):
@@ -179,7 +206,8 @@ async def debate_round(run, suggestion, number):
         debate.append({**objection, "action": "objection",
                        "claim": (f"Existing product covers the proposed gap: {candidate['card_name']}."
                                  if covers_gap else f"Potential competitor: {candidate.get('card_name') or candidate['url']}.")})
-    review = check({"idea": text, "evidence": evidence})
+    review_request = {"idea": text, "evidence": evidence}
+    review = await call("critic", "/check", lambda: asyncio.to_thread(check, review_request), review_request)
     verified = candidate["evidence_id"] in review["supported_ids"]
     debate.append({"round": number, "agent": "Critic", "action": "verified" if verified else "rejected",
                    "evidence_id": candidate["evidence_id"]})
@@ -217,7 +245,7 @@ async def execute(run, persist):
                 event(run, "question", "Orchestrator", {"question": "How many hours will the first version take?"})
                 await asyncio.wait_for(run["answer_event"].wait(), 300)
                 transition(run, "running")
-            ideas = [await validate(run, run["text"], run["effort"])]
+            ideas = [await dispatch_validation(run, run["text"], run["effort"])]
         else:
             evidence = await retrieve(run["text"])
             event(run, "agent_started", "Niche Analyst", {"query": run["text"]})
@@ -228,9 +256,13 @@ async def execute(run, persist):
                     catalogue = response.json()
             else:
                 catalogue = await asyncio.to_thread(cards, 0, 100)
-            niche_result = analyse({"cards": catalogue["cards"], "evidence": evidence})
+            niche_request = {"cards": catalogue["cards"], "evidence": evidence}
+            niche_result = await call("analyst", "/analyse", lambda: asyncio.to_thread(analyse, niche_request),
+                                      niche_request)
             event(run, "agent_started", "Ideator", {"gaps": len(niche_result["gaps"])})
-            suggestions = propose({"niche": run["text"], "gaps": niche_result["gaps"]})["ideas"]
+            proposal_request = {"niche": run["text"], "gaps": niche_result["gaps"]}
+            suggestions = (await call("ideation", "/propose", lambda: asyncio.to_thread(propose, proposal_request),
+                                      proposal_request))["ideas"]
             ideas = []
             for number, suggestion in enumerate(suggestions[:3], 1):
                 round_debate, evidence, accepted, dropped = await debate_round(run, suggestion, number)
@@ -262,3 +294,28 @@ async def stream(run):
         if run["state"] in {"completed", "failed"}:
             return
         await asyncio.sleep(0.15)
+
+
+
+@app.post("/validate")
+async def validate_request(request: dict):
+    run = {"id": request["run_id"], "profile": request["profile"], "events": []}
+    async def results():
+        task = asyncio.create_task(validate(run, request["text"], request["effort"],
+                                            idea_id=request.get("idea_id"), version=request.get("version", 1)))
+        cursor = 0
+        try:
+            while True:
+                for item in run["events"][cursor:]:
+                    yield json.dumps({"event": item}) + "\n"
+                    cursor += 1
+                if task.done():
+                    yield json.dumps({"idea": task.result()}) + "\n"
+                    return
+                await asyncio.wait({task}, timeout=0.15)
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+    return StreamingResponse(results(), media_type="application/x-ndjson")
