@@ -10,6 +10,7 @@ COPY --from=build /install /usr/local
 WORKDIR /app
 COPY --chown=10001:10001 services ./services
 COPY --chown=10001:10001 rubrics ./rubrics
+COPY --chown=10001:10001 scripts/smoke.py ./scripts/smoke.py
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "services.gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]

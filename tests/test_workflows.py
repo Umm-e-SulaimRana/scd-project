@@ -72,7 +72,7 @@ class VerdictTest(unittest.TestCase):
             {**verified, "agent": "User"}, {**verified, "verified": False},
         ]})
         self.assertEqual(result["scores"][4]["score"], 3.5)
-        self.assertEqual(result["scores"][4]["confidence"], 0.8)
+        self.assertAlmostEqual(result["scores"][4]["confidence"], 0.7)
 
 
 class GatewayTest(unittest.TestCase):

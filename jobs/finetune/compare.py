@@ -17,7 +17,7 @@ def compare(client, endpoint, rows):
         messages = row["messages"]
         supplied = json.loads(messages[1]["content"])
         reference = json.loads(messages[-1]["content"])
-        dimension = messages[0]["content"].split()[1].split("@")[0]
+        dimension = supplied.get("dimension") or messages[0]["content"].split()[1].split("@")[0]
         started = time.perf_counter()
         try:
             response = client.post(endpoint, json={

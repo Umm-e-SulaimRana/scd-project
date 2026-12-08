@@ -3,7 +3,22 @@ kind: Kustomization
 resources:
   - ../evidence
   - gateway.yaml
+  - orchestrator.yaml
+  - analyst.yaml
+  - ideation.yaml
+  - validators.yaml
+  - verdict.yaml
+  - critic.yaml
 configMapGenerator:
   - name: verdict-config
     files:
       - verdict.json
+  - name: workflow-services
+    literals:
+      - KB_URL=http://kb:8000
+      - ANALYST_URL=http://analyst:8000
+      - IDEATION_URL=http://ideation:8000
+      - VALIDATORS_URL=http://validators:8000
+      - VERDICT_URL=http://verdict:8000
+      - CRITIC_URL=http://critic:8000
+      - AGENTOPS_URL=http://agentops:8000

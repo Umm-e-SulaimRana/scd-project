@@ -1,12 +1,14 @@
-# Demand Pain v1
+# Demand Pain v2
 
-Evaluate frequency, strength and independence of reported pain. Use only supplied citation IDs. Abstain when the available excerpts do not support the dimension.
+Frequency, severity, and independent corroboration of the same user problem.
 
-| Score | Anchor |
-| --- | --- |
-| 0 | Strong evidence contradicts the proposed approach or shows a blocker. |
-| 1 | Repeated weaknesses are documented and no realistic mitigation is described. |
-| 2 | A relevant signal exists but significant limitations remain. |
-| 3 | Evidence supports a plausible baseline with identifiable gaps. |
-| 4 | Multiple relevant sources support a strong case with limited weaknesses. |
-| 5 | Independent corroboration supports a strong case with no material unresolved weakness in the available evidence. |
+Use only supplied citation IDs. Abstain when the excerpts do not support a score. The examples below illustrate calibration and do not provide citation IDs.
+
+| Score | Anchor | Example |
+| --- | --- | --- |
+| 0 | Evidence shows no meaningful recurring need. | Users say the existing built-in reminder already solves the missed-deadline problem. |
+| 1 | A weak, isolated report suggests minor inconvenience. | One old forum post mentions manually copying a due date. |
+| 2 | Several reports suggest a plausible problem with limited reach or severity. | Two students describe retyping dates monthly, without reporting missed work. |
+| 3 | Independent reports repeatedly describe a meaningful problem. | Three unrelated users on two platforms report sometimes missing deadlines. |
+| 4 | Recent independent reports describe frequent and costly pain. | Several campuses report weekly timetable conflicts that take hours to fix. |
+| 5 | Multiple recent sources corroborate persistent, severe pain and workarounds. | Five independent sources across at least two platforms describe recurring lost work despite manual tracking. |

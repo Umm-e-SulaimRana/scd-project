@@ -11,3 +11,13 @@ python -m jobs.finetune.compare data/splits/test.jsonl --base "$BASE_SCORE_URL" 
 ```
 
 The comparison expects the /score request and output shape from the scorer service. Record per-call costs where available. Keep absent cost fields as unavailable. The code and serving contract are included. No training or model benchmark has been completed for the submitted snapshot.
+
+Reviewed ideas are reserved for the held-out comparison. The preparation and
+serving code now use the same prompt and the six v2 rubrics. Regenerate
+prepared files from the source labels when updating a rubric.
+
+To serve the unadapted comparison model in a separate process, use
+`SCORER_BASE_MODEL=Qwen/Qwen2.5-1.5B-Instruct uvicorn services.scorer.main:app --port 8011`.
+Run the hosted comparison through another scorer process configured with
+`HOSTED_SCORER_URL`. Use its local `/score` URL as the compare command's
+`--hosted` argument.

@@ -1,7 +1,7 @@
 pipeline {
   agent any
-  options { timestamps(); disableConcurrentBuilds() }
-  triggers { cron('H 2 * * *') }
+  options { timestamps(); disableConcurrentBuilds(); skipDefaultCheckout() }
+  triggers { pollSCM('H/2 * * * *'); cron('H 2 * * *') }
   stages {
     stage('Checkout') {
       steps {
@@ -15,6 +15,13 @@ pipeline {
         sh '.venv/bin/python -m unittest discover -s tests -v'
         sh '.venv/bin/python -m eval.run_retrieval'
       }
+    }
+    stage('Nightly retrieval evaluation') {
+      when { triggeredBy 'TimerTrigger' }
+      steps {
+        sh '.venv/bin/python -m eval.live_retrieval eval/live_queries.jsonl --snapshot data/live-cards.jsonl --min-mrr 0.975 > live-retrieval.json'
+      }
+      post { always { archiveArtifacts artifacts: 'live-retrieval.json', allowEmptyArchive: true } }
     }
     stage('Build') {
       steps { sh './scripts/build-images.sh "$IMAGE_TAG"' }

@@ -9,5 +9,7 @@ RUN useradd --uid 10001 --create-home app
 COPY --from=build /install /usr/local
 WORKDIR /app
 COPY --chown=10001:10001 jobs/ingestion/run.py ./run.py
+COPY --chown=10001:10001 jobs/ingestion/snapshot.py ./snapshot.py
+COPY --chown=10001:10001 data/live-cards.jsonl ./live-cards.jsonl
 USER 10001
 ENTRYPOINT ["python", "run.py"]

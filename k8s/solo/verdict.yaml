@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: verdict}
+spec:
+  selector:
+    matchLabels: {app: verdict}
+  template:
+    metadata:
+      labels: {app: verdict}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: verdict
+          image: idea-verdict:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - {name: VERDICT_CONFIG_PATH, value: /etc/idea-verdict/verdict.json}
+          volumeMounts:
+            - {name: verdict-config, mountPath: /etc/idea-verdict, readOnly: true}
+      volumes:
+        - name: verdict-config
+          configMap: {name: verdict-config}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: verdict}
+spec:
+  selector: {app: verdict}
+  ports:
+    - {port: 8000, targetPort: http}

@@ -45,3 +45,23 @@ The first command runs technical tests including mock upstream edge cases. The s
 Docker Compose can use Postgres and Redis. Copy `.env.example` to `.env` and set a local database password before running `docker compose up --build`. To use a cluster, build commit-tagged images with `./scripts/build-images.sh "$(git rev-parse HEAD)"`, then run `./scripts/deploy-kind.sh "$(git rev-parse HEAD)"` on a configured kind cluster that enforces NetworkPolicy and has a default storage class. Check egress using `./scripts/network-policy-test.sh`. The current single-replica cluster configuration uses SQLite for local persistence. Container and cluster execution are pending verification.
 
 The model service and training scripts are under `services/scorer` and `jobs/finetune`. The default gateway uses rules. Training and comparison require a reviewed dataset and configured model. See `docs/verification.md` for verified evidence and submission gaps.
+
+### Split workflow services
+
+`scripts/build-images.sh <tag>` builds separate images for orchestration,
+niche analysis, ideation, validation, verdict and critique.
+`scripts/deploy-kind.sh <tag>` loads them into the selected kind cluster.
+The Kubernetes gateway forwards Validate to the orchestrator and relays
+its progress messages over the existing SSE connection. Discover keeps its
+interactive workflow state in the gateway and calls the module Services.
+The local Python and Compose workflows can still use in-process handlers.
+
+### Compare verdicts with reviewed labels
+
+Restore the public snapshot into the knowledge base first. Use a separate JSONL
+set, excluded from scorer training, with one object per idea containing `id`,
+`idea`, `profile`, `effort_hours`, `reviewer` and `human_verdict`.
+Run `python -m eval.verdicts path/to/reviewed.jsonl` against each config using
+`VERDICT_CONFIG_PATH`. The output records agreement, a confusion matrix and
+false GO decisions on human NO-GO cases. Use `--baseline before.json` to fail
+on regression against the same labelled cases.

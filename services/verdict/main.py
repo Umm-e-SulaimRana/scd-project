@@ -40,7 +40,9 @@ def assess(request):
             and item.get("verified") is True and item.get("evidence_id") in evidence_ids
         }
         if score["score"] is not None and objections:
-            score["score"] = max(0, score["score"] - min(2, len(objections)) * 0.5)
+            count = min(2, len(objections))
+            score["score"] = max(0, score["score"] - count * 0.5)
+            score["confidence"] = max(0, score["confidence"] - count * 0.1)
     scores = [dimensions[name] for name in DIMENSIONS]
     values = [item["score"] for item in scores]
     profile = request["profile"]
