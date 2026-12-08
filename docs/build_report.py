@@ -152,23 +152,23 @@ table("Report navigation", ["Body page", "Section"], [
 page()
 h("1. Summary and changes from the architecture")
 p("Project.pdf §§2–4 defines Discover and Validate. PR #1 adds the relevance cutoff and blocker gates. PR #2 adds citation-based challenge judging and a debate of up to 3 rounds. PR #8 adds verdict configuration, Ruff and image scans.")
-p("The Compose run has 7 services (Figure 19). M3, M7, M8, M9, M11 and M12 execute inside the gateway process. Separate containers for those modules and a Kubernetes deployment were not completed (Table 14).")
+p("The original Compose run has 7 services (Figure 19). PR #11 adds 6 workflow images and a kind deployment. GitHub Actions run 48124037222 exercised Validate and Discover, rolled out a gateway revision and restored the previous revision.")
 h("2. Modules and architecture")
-p("Figure 1. Runtime paths from docker-compose.yml and services/orchestrator/main.py.", "sub")
+p("Figure 1. Original Compose runtime paths. The kind overlay in k8s/solo/ adds the workflow services listed below.", "sub")
 story.append(diagram())
 table("Modules and execution boundaries", ["Module", "Implementation / input → output", "Runtime"], [
     ("M1", "services/gateway/main.py: profile or idea → session, SSE, verdict, history", "Gateway container"),
     ("M2", "services/gateway/store.py: user/profile/idea data → persisted records; Redis cache", "Gateway + Postgres/Redis"),
-    ("M3", "services/orchestrator/main.py: request → run state, decisions and events", "Gateway process"),
+    ("M3", "services/orchestrator/main.py: request → run state, decisions and events", "Separate kind Deployment"),
     ("M4", "services/scouts/main.py: source query → public records", "Scouts container"),
     ("M5", "services/tools/main.py: URL → filtered fetched content", "Tools container"),
     ("M6 / M6i", "services/kb/main.py: cards/query → indexed chunks or ranked citations", "KB container"),
-    ("M7 / M8", "services/analyst/ and services/ideation/: corpus gaps → niche counts and proposed workflows", "Gateway process"),
-    ("M9", "services/validators/main.py: idea/profile/citations → six scores", "Gateway process"),
+    ("M7 / M8", "services/analyst/ and services/ideation/: corpus gaps → niche counts and proposed workflows", "Separate kind Deployment"),
+    ("M9", "services/validators/main.py: idea/profile/citations → six scores", "Separate kind Deployment"),
     ("M10 / M10t", "services/scorer/ and jobs/finetune/: scoring/training scaffolds", "Model training not completed"),
-    ("M11 / M12", "services/verdict/ and services/critic/: scores/evidence → verdict and citation review", "Gateway process"),
+    ("M11 / M12", "services/verdict/ and services/critic/: scores/evidence → verdict and citation review", "Separate kind Deployment"),
     ("M13", "services/agentops/main.py: trace events → recorded runs and metrics", "AgenticOps container"),
-    ("M14", ".github/workflows/pr-checks.yml; Jenkinsfile; k8s/solo/", "CI and Compose; cluster unrun"),
+    ("M14", ".github/workflows/pr-checks.yml; Jenkinsfile; k8s/solo/", "CI, Compose and kind"),
 ], [63, 305, 132])
 page()
 h("3. Verdict design")
@@ -220,8 +220,8 @@ table("Known-item retrieval results", ["Query", "Expected URL", "Rank", "Hit", "
 page()
 h("5. Fine-tuning")
 table("Fine-tuning deliverables against Project_Guide.pdf §6", ["Deliverable", "Status", "Evidence or exact gap"], [
-    ("Preparation, training and comparison scripts", W, "jobs/finetune/prepare.py, train.py and compare.py."),
-    ("300 labelled examples and 60 human checks", N, "No human-labelled training or test set."),
+    ("Preparation, training and comparison scripts", W, "jobs/finetune/ uses shared v2 prompts. Synthetic split check held out 60 rows and shared zero idea IDs."),
+    ("300 labelled examples and 60 human checks", N, "No reviewed dataset. Independent human review remains outstanding."),
     ("LoRA training run and hosted comparison", N, "No trained adapter or measured comparison."),
     ("Failure-case analysis", N, "No base, adapter and hosted outputs to compare."),
 ], [184, 98, 218])
@@ -230,9 +230,9 @@ table("Trace, behaviour and budget evidence", ["Capability", "Status", "Evidence
     ("Trace and metrics", C, "services/agentops/main.py; test_run_trace_isolated_and_metrics_aggregate; docs/evidence/screenshots/08-agentops.png and 09-trace.png."),
     ("Ingestion drift", C, "docs/evidence/ingestion-drift.json; verdict-distribution drift not recorded."),
     ("Measured budget and model replay", N, "Figure 3 shows a simulated budget; no metered model spend or recorded model-call replay."),
-    ("Nightly evaluation and production alerting", N, "Jenkinsfile and k8s/ contain scaffolds; execution not recorded."),
+    ("Nightly evaluation and production alerting", N, "Jenkinsfile schedules snapshot retrieval. No Jenkins execution recorded."),
 ], [150, 98, 252])
-p("Fix B challenge. services/critic/main.py checks stored quotes for at least 2 shared relevant terms. Unsupported citations are removed and M11 reruns. A pasted excerpt alone does not lower a score. A verified Skeptic objection can apply a 0.5-point penalty.")
+p("Fix B challenge. services/critic/main.py checks stored quotes for at least 2 shared relevant terms. Unsupported citations are removed and M11 reruns. A pasted excerpt alone does not lower a score. Each verified objection reduces the matching score by 0.5 and confidence by 0.1, capped at two objections per dimension.")
 p(f"Local verify_fixb.py retained {challenge[1]} → {challenge[2]} after a four-word excerpt. Figure 17 records the student PC result. Figure 7 is a separate defended example. Student-reported pre-Fix-B result: 2.0 → 1.5; raw pre-fix log not recorded.")
 p(f"Discover. services/orchestrator/main.py runs up to 3 corpus-seeded rounds and does not invent original ideas. The local education tools check retained {survivors[1]} PIVOT candidate with a competitor objection at {competitor['evidence_id']} (docs/evidence/report-v3-fixb.txt; Figures 6 and 17).")
 table("Decision records", ["Record", "Decision", "Consequence"], [
@@ -249,13 +249,14 @@ table("Pull requests on GitHub main", ["PR", "Change", "Evidence"], [
     ("#3–#4", "Decision 001 conflict exercise", "Figures 13–16"),
     ("#5–#7", "Decision title, demo captures and report/decision 004", "git log on main"),
     ("#8", "Fix C: config, Ruff, scans and gate", "Merge c81617a"),
+    ("#11", "Workflow service deployment and verification", "GitHub Actions run 48124037222"),
 ], [60, 255, 185])
 table("CI history and corrective changes", ["Run / result", "Observed issue", "Correction / provenance"], [
     ("47647817901 and Figure 8 / red", "Trivy tag unresolved; later critical Debian CVEs reported.", "Pin Trivy and upgrade gateway packages. Figure 9 shows a green #1 merge run."),
     ("Fix C initial / red (ID not recorded)", "Student reports critical OS findings in 5 application images plus Postgres and Redis.", "06a65b4 patches 6 additional Dockerfiles, excludes third-party images and adds the images gate."),
-    ("47666388012 (#22) / green", f"tests, all {scan_count} application image scans, and images gate passed.", "GitHub Actions job summary on merge c81617a; Postgres and Redis excluded."),
+    ("47666388012 (#22) / green", "Tests, historical application image scans and images gate passed.", "GitHub Actions job summary on merge c81617a; Postgres and Redis excluded."),
 ], [130, 157, 213])
-p("Figure 12 records the protect-main ruleset. Student-reported settings require a PR with 0 approvals and tests/images checks, restrict deletions and block force pushes. PR #4 was initially blocked by a conflict in decision 001; Figures 13–15 show the conflict, editor and merge.")
+p(f"The current CI matrix contains {scan_count} application image definitions. Figure 12 records the protect-main ruleset. Student-reported settings require a PR with 0 approvals and tests/images checks, restrict deletions and block force pushes. PR #4 was initially blocked by a conflict in decision 001; Figures 13–15 show the conflict, editor and merge.")
 sizes = {"gateway": 311, "kb": 224, "tools": 224, "scouts": 224, "agentops": 224}
 table("Student Windows Compose run (Figures 18–20)", ["Service", "Image disk usage", "Status", "Published or internal port"], [
     (name, f"{sizes[name]} MB" if name in sizes else "Third-party image", "Up",
@@ -265,7 +266,8 @@ table("Student Windows Compose run (Figures 18–20)", ["Service", "Image disk u
 p("Student run: Docker 29.8.0 on Windows, 5 local image builds and 7 Compose services. The student stopped another container occupying port 8000. Figure 20 shows the resulting app sign-in screen at 127.0.0.1:8000.")
 table("Deployment status and resource evidence", ["Deliverable", "Status", "Evidence or exact gap"], [
     ("Kubernetes overlay and gateway resources", W, f"k8s/solo/gateway.yaml requests {resources['requests']} and limits {resources['limits']}; measured sizing not recorded."),
-    ("Cluster deployment, rollout, rollback and egress proof", N, "No cluster execution or policy verification."),
+    ("Cluster deployment, rollout and rollback", C, "Actions job 147682083936 deployed to kind, restored the snapshot, ran smoke tests, rolled out a revision and rolled it back."),
+    ("NetworkPolicy and measured resources", N, "Manifests exist. Egress enforcement and measured sizing remain unverified."),
     ("Jenkins pipeline", W, "Jenkinsfile; 0 Jenkins runs."),
 ], [165, 98, 237])
 page()
@@ -274,10 +276,10 @@ table("Known limits and next steps", ["Limit", "Impact", "Planned fix"], [
     ("Rule-based scorers; simulated budget", "No trained scoring or measured spend", "Collect labels, fit model and meter calls."),
     ("Known-item retrieval only", "Open-ended relevance unmeasured", "Judge a separate open-ended set."),
     (f"{coverage[0][3]} missing niche tags ({coverage[0][4]})", "Incomplete niche coverage", "Backfill and audit tags."),
-    ("M3/M7–M9/M11/M12 share the gateway", "Required isolation absent", "Build and deploy 6 separate containers."),
+    ("Interactive Discover state lives in the gateway", "A gateway restart loses active runs", "Persist run state before scaling replicas."),
     ("K8s lacks Postgres, Redis, vector store and Ingress", "Cluster parity absent", "Add workloads, persistent storage and routing."),
-    ("Ruff in CI; manifest validation absent", "Manifests can break without a CI signal", "Add manifest validation to required checks."),
-    ("Kubernetes and Jenkins unrun", "No rollout, rollback, egress or delivery evidence", "Execute cluster and Jenkins verification."),
+    ("Runtime checks in PR CI", "Deployment smoke tests cover two selected workflows", "Extend checks to cover egress policy and failure recovery."),
+    ("Jenkins execution absent", "No green and failing Jenkins run evidence", "Run delivery on a configured Jenkins agent."),
     ("No fine-tuning, human labels or confusion matrices", "No model or calibration comparison", "Train and evaluate using independent labelled data."),
 ], [173, 148, 179])
 table("AI usage and student actions", ["Task", "Tool", "What the student personally did and checked"], [
@@ -288,7 +290,7 @@ table("AI usage and student actions", ["Task", "Tool", "What the student persona
 table("Contribution record", ["Contributor", "Contribution", "Signature"], [
     ("Umm-e-Sulaim Rana 24i-3062", "Solo project; instructor approval not obtained (docs/contribution.md).", "Unsigned"),
 ], [169, 251, 80])
-p("Sources: Project.pdf §§1–6; Project_Guide.pdf §§2–11; GitHub main c81617a and PRs #1–#8; docs/evidence/report-v3-*.{json,txt}; screenshot index.")
+p("Sources: Project.pdf §§1–6; Project_Guide.pdf §§2–11; GitHub PRs #1–#11 and Actions run 48124037222; docs/evidence/report-v3-*.{json,txt}; screenshot index.")
 page()
 h("9. Requirement traceability")
 rows = [
@@ -297,12 +299,12 @@ rows = [
     ("U3 • Live agent, tool calls and spend", N, "orchestrator/main.py", "Metered spend absent."),
     ("U4 • State cost and wait before over-budget search", C, "Fig. 3; test_approval_question_sse_verdict_versions", "Cost is simulated."),
     ("U5 • Ask only result-changing questions, then verdict card", C, "Fig. 5; approval/question test", "Question usefulness not benchmarked."),
-    ("U6 • Verdict, gates, six linked scores, weights, confidence, stability", C, "Fig. 5; gateway/web/app.js", "UI component suite not recorded."),
+    ("U6 • Verdict, gates, six linked scores, weights, confidence, stability", C, "Fig. 5; gateway/web/app.js", "Two component tests in tests/verdict-ui.test.cjs."),
     ("U7 • Concrete GO change can produce engine-computed v2", C, "test_approval_question_sse_verdict_versions", "Current demo appendix has no v2 capture."),
     ("U8 • Re-check claim against evidence and defend/remove", C, "Figs. 7, 17; challenge tests", "Lexical support only."),
     ("U9 • Past ideas and versions; compare six dimensions", W, "gateway/main.py /compare", "Comparison verification not recorded."),
     ("U10 • Explain insufficient evidence without guessing", C, "Fig. 4; test_weak_overlaps_leave_validate_without_evidence", "Verified for supplied cases."),
-    ("M1 • Runtime API address, login, rate limits, validation, component tests", N, "gateway/main.py; Fig. 2", "Component tests and rate-limit verification not recorded."),
+    ("M1 • Runtime API address, login, rate limits, validation, component tests", N, "gateway/main.py; Fig. 2", "Two component tests pass. Gateway rate-limit verification remains open."),
     ("M2 • Migrations, profile/rubric-version cache keys, visible hits, layered backend", N, "gateway/store.py; migrations/", "Cache-hit UI and complete layering not verified."),
     ("M3 • Parallel agents, retries/timeouts, budget stop/ask, selective reruns, tracing", N, "orchestrator/main.py; Fig. 3", "Selective reruns and complete metered traces absent."),
     ("M4 • Scheduled/on-demand scouts, rate limits, failures, M5-only access", W, "scouts/main.py; k8s/evidence/", "CronJob and egress isolation unrun."),
@@ -314,10 +316,10 @@ rows = [
     ("M9 • Four parallel rubric scorers, features/model judgement, citations or abstain", N, "validators/main.py; rubrics/", "Model judgement absent."),
     ("M10 • 300 examples, 60 human checks, hosted fallback, 3-model comparison", N, "services/scorer/; Table 8", "Labels, trained model and comparison absent."),
     ("M10t • Repository data, training/eval scripts and documented commands", N, "jobs/finetune/; Table 8", "Dataset and recorded training run absent."),
-    ("M11 • Deterministic ConfigMap rules and gate/edge/sensitivity/what-if tests", C, "config/verdict.json; k8s/solo/; Table 3", "Live ConfigMap mount unrun."),
+    ("M11 • Deterministic ConfigMap rules and gate/edge/sensitivity/what-if tests", C, "config/verdict.json; k8s/solo/; Table 3", "ConfigMap mounted in the kind smoke workflow."),
     ("M12 • Claim/evidence check, injection defence, input rail, budget approval", N, "critic/main.py; tools/main.py; Fig. 7", "Lexical and simulated budget coverage only."),
     ("M13 • Run traces, budgets, registry, eval, drift and dashboard", N, "agentops/main.py; Table 9", "Metered budget and recorded model replay absent."),
-    ("M14 • Protected main, PR CI, Jenkins, per-module images, K8s rollout/rollback", N, "Figs. 8–20; Table 14", "Six separate module containers, Jenkins and K8s execution absent."),
+    ("M14 • Protected main, PR CI, Jenkins, per-module images, K8s rollout/rollback", N, "Figs. 8–20; Table 14", "Kind rollout and rollback verified. Jenkins, policy enforcement and complete module separation remain open."),
 ]
 table("Project.pdf §2 Done when and §4 Must have criteria", ["Requirement", "Status", "Evidence", "Exact gap"],
       rows, [181, 92, 107, 120])
