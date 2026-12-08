@@ -96,3 +96,36 @@ jobs:
     steps:
       - name: Require every image scan to pass
         run: test "${{ needs.image-scans.result }}" = "success"
+
+  cluster-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: kind
+      - name: Build commit-tagged images
+        run: scripts/build-images.sh "$GITHUB_SHA"
+      - name: Deploy, seed and run the student workflows
+        run: scripts/deploy-kind.sh "$GITHUB_SHA"
+      - name: Roll out a gateway revision and restore the prior revision
+        run: |
+          kubectl -n idea-gonogo set env deployment/gateway "SMOKE_RELEASE=$GITHUB_SHA"
+          kubectl -n idea-gonogo rollout status deployment/gateway --timeout=180s
+          kubectl -n idea-gonogo rollout undo deployment/gateway
+          kubectl -n idea-gonogo rollout status deployment/gateway --timeout=180s
+          kubectl -n idea-gonogo exec deployment/gateway -- python scripts/smoke.py http://127.0.0.1:8000
+      - name: Collect cluster evidence
+        if: always()
+        run: |
+          mkdir -p cluster-evidence
+          kubectl -n idea-gonogo get pods -o wide > cluster-evidence/pods.txt || true
+          kubectl -n idea-gonogo rollout history deployment/gateway > cluster-evidence/gateway-history.txt || true
+          kubectl -n idea-gonogo logs job/seed-public-corpus > cluster-evidence/seed.txt || true
+          kind export logs cluster-evidence/kind --name kind || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cluster-evidence
+          path: cluster-evidence/
